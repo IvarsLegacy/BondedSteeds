@@ -2,7 +2,7 @@
 
 namespace BS
 {
-	void        StartRideTracker();
+	void        RideTick();  // once a second while mounted (ride.cpp)
 	void        RegisterEvents();
 	std::string Feed(RE::Actor* horse);
 }

@@ -5,6 +5,7 @@
 #include "settings.h"
 #include "stable.h"
 #include "hud.h"
+#include "companion.h"
 
 namespace BS::Menu
 {
@@ -36,7 +37,10 @@ namespace BS::Menu
 			ImGuiMCP::SeparatorText("Stable");
 			ImGuiMCP::TextWrapped("Horses join your stable only when you add them: hold Activate at the horse (or use Call Horse on its back) -> Take into your stable, or + Add nearby horse.");
 			changed |= ImGuiMCP::Checkbox("Saddlebags have a weight limit", &s.saddlebagLimit);
-			changed |= ImGuiMCP::Checkbox("Horses are knocked out instead of killed", &s.protect);
+			if (ImGuiMCP::Checkbox("Horses are knocked out instead of killed", &s.protect)) {
+				changed = true;
+				Companion::RequestProtect();
+			}
 			changed |= ImGuiMCP::Checkbox("Fast travel takes your horse along (following or close by)", &s.travel);
 			changed |= ImGuiMCP::Checkbox("Harvest, pick up and loot from the saddle (Activate)", &s.saddleLoot);
 			changed |= ImGuiMCP::Checkbox("Talk to people from the saddle (Activate)", &s.saddleTalk);

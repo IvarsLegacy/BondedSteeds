@@ -17,7 +17,6 @@
 
 #include <cmath>
 #include <map>
-#include <thread>
 
 namespace BS::Trample
 {
@@ -180,7 +179,7 @@ namespace BS::Trample
 		if (g_nearLog.size() > 64) std::erase_if(g_nearLog, [&](const auto& e) { return e.second <= now; });
 	}
 
-	static void Tick()
+	void Tick()
 	{
 		Perf::Scope perf("trample.tick");
 		auto player = RE::PlayerCharacter::GetSingleton();
@@ -349,17 +348,7 @@ namespace BS::Trample
 		}
 	}
 
-	void Start()
-	{
-		static std::atomic_bool started{ false };
-		if (started.exchange(true)) return;
-		std::thread([] {
-			for (;;) {
-				// 20 Hz only while riding a stable horse that needs it; otherwise the 4 Hz mount check
-				const int ms = g_fast.load(std::memory_order_relaxed) ? static_cast<int>(kTickSeconds * 1000.0f) : kIdleTickMs;
-				std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-				if (auto t = SKSE::GetTaskInterface()) t->AddTask(Tick);
-			}
-		}).detach();
-	}
+	// 23.12. no own thread any more: ride.cpp calls Tick from the player's update, only while the player is mounted -
+	// every 50 ms on a stable horse that needs it, otherwise every 250 ms (horse bars only)
+	int IntervalMs() { return g_fast.load(std::memory_order_relaxed) ? static_cast<int>(kTickSeconds * 1000.0f) : kIdleTickMs; }
 }

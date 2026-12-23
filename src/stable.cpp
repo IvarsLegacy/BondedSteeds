@@ -1,6 +1,7 @@
 #include "stable.h"
 #include "perf.h"
 #include "settings.h"
+#include "companion.h"
 
 namespace BS
 {
@@ -113,6 +114,7 @@ namespace BS
 		a->SetOwner(RE::PlayerCharacter::GetSingleton()->GetActorBase());
 		if (notify && Settings::Get().notifications)
 			RE::DebugNotification(std::format("{} joins your stable.", a->GetDisplayFullName()).c_str());
+		Companion::RequestProtect();  // runs after this call, outside the stable lock
 		return true;
 	}
 
@@ -129,6 +131,7 @@ namespace BS
 			mainHorse = 0;
 			ResolveMain("main horse removed");
 		}
+		Companion::RequestProtect();
 		return true;
 	}
 

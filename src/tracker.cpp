@@ -13,13 +13,12 @@ namespace BS
 	// ---------------------------------------------------------------- riding XP
 	// Once a second (on the game thread): if the player rides a horse of the stable, the distance the horse moved
 	// counts as XP (1 XP per 100 units, x1.5 at a gallop). Teleports (>3000 units in a second) do not count.
-	// 11.12. perf pass: the tick is only scheduled while the player rides (Trample::PlayerMounted, refreshed every
-	// 250 ms) plus once more after dismounting (resets the last position), not every second on foot.
+	// 23.12.: called by ride.cpp while the player rides, plus once after dismounting (resets the last position).
 	static RE::FormID g_lastHorse = 0;
 	static RE::NiPoint3 g_lastPos{};
 	static std::atomic_bool g_rideActive{ false };  // the last RideTick saw the player mounted
 
-	static void RideTick()
+	void RideTick()
 	{
 		Perf::Scope perf("tracker.ride");
 		auto player = RE::PlayerCharacter::GetSingleton();
@@ -53,18 +52,7 @@ namespace BS
 		g_lastPos = pos;
 	}
 
-	void StartRideTracker()
-	{
-		static std::atomic_bool started{ false };
-		if (started.exchange(true)) return;
-		std::thread([] {
-			for (;;) {
-				std::this_thread::sleep_for(std::chrono::seconds(1));
-				if (!Trample::PlayerMounted() && !g_rideActive.load(std::memory_order_relaxed)) continue;  // on foot: nothing to track
-				if (auto t = SKSE::GetTaskInterface()) t->AddTask(RideTick);
-			}
-		}).detach();
-	}
+	// 23.12.: no own thread any more - ride.cpp calls RideTick once a second while the player is mounted
 
 	// ---------------------------------------------------------------- saddlebag limit
 	// Transfers into a saddlebag are collected; shortly afterwards one check per bag gives back the most recently added

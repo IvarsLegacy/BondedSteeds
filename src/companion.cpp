@@ -83,6 +83,7 @@ namespace BS::Companion
 	public:
 		RE::BSEventNotifyControl ProcessEvent(const RE::TESFastTravelEndEvent*, RE::BSTEventSource<RE::TESFastTravelEndEvent>*) override
 		{
+			RequestProtect(3000);  // the cells changed: protection is checked once the new place has loaded
 			RE::FormID id = g_travelHorse;
 			g_travelHorse = 0;
 			if (!id || !Settings::Get().travel) return RE::BSEventNotifyControl::kContinue;
@@ -138,7 +139,8 @@ namespace BS::Companion
 	};
 	static std::unordered_map<RE::FormID, Sent> g_sent;
 
-	static void Protect()
+	// returns true when Papyrus was asked to change something
+	static bool Protect()
 	{
 		Perf::Scope perf("companion.protect");
 		bool on = Settings::Get().protect;
@@ -159,6 +161,7 @@ namespace BS::Companion
 		}
 		const auto now = std::chrono::steady_clock::now();
 		std::erase_if(g_sent, [&](const auto& e) { return now - e.second.at > std::chrono::seconds(15); });
+		bool sent = false;
 		for (auto& [a, v] : todo) {
 			auto [it, fresh] = g_sent.try_emplace(a->GetFormID(), Sent{ v, now });
 			if (!fresh) {
@@ -166,7 +169,9 @@ namespace BS::Companion
 				it->second = Sent{ v, now };
 			}
 			ProtectedDispatch(a, v);
+			sent = true;
 		}
+		return sent;
 	}
 
 	void Start()
@@ -177,11 +182,38 @@ namespace BS::Companion
 		if (auto src = RE::ScriptEventSourceHolder::GetSingleton()) src->AddEventSink<RE::TESFastTravelEndEvent>(&travel);
 		static std::atomic_bool started{ false };
 		if (started.exchange(true)) return;
-		std::thread([] {
-			for (;;) {
-				std::this_thread::sleep_for(std::chrono::seconds(3));
-				if (auto t = SKSE::GetTaskInterface()) t->AddTask(Protect);
-			}
+		// 23.12.: no 3 s loop any more - Protect runs when something can change it (RequestProtect)
+	}
+
+	// Protect runs on the game thread when something can change the result: a game was loaded or started, a horse joined
+	// or left the stable, the setting was switched, after fast travel. Several requests in a row become one run. When a
+	// run had to ask Papyrus for a change, one more run follows 16 s later: if the alias did not take it, the request
+	// is sent once more (after the 15 s resend rule), then it waits for the next event.
+	static std::atomic_bool g_protectQueued{ false };
+
+	static void RunProtect(bool followUp);
+
+	static void QueueProtect(bool followUp, int delayMs)
+	{
+		if (!followUp && g_protectQueued.exchange(true)) return;  // a run is already on its way
+		auto go = [followUp] {
+			if (auto t = SKSE::GetTaskInterface()) t->AddTask([followUp] { RunProtect(followUp); });
+		};
+		if (delayMs <= 0) {
+			go();
+			return;
+		}
+		std::thread([go, delayMs] {  // one-shot delay, not a loop
+			std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
+			go();
 		}).detach();
 	}
+
+	static void RunProtect(bool followUp)
+	{
+		if (!followUp) g_protectQueued = false;
+		if (Protect() && !followUp) QueueProtect(true, 16000);
+	}
+
+	void RequestProtect(int delayMs) { QueueProtect(false, delayMs); }
 }

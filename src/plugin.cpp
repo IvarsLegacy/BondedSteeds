@@ -9,6 +9,7 @@
 #include "saddle.h"
 #include "ui.h"
 #include "hud.h"
+#include "ride.h"
 #include <spdlog/sinks/basic_file_sink.h>
 
 namespace
@@ -104,9 +105,8 @@ namespace
 			MakePowerFree();
 			BS::Menu::Register();
 			BS::RegisterEvents();
-			BS::StartRideTracker();
-			BS::Trample::Start();
 			BS::Companion::Start();
+			BS::Ride::Install();
 			BS::UI::Init();
 			BS::Hud::Init();
 			break;
@@ -115,6 +115,8 @@ namespace
 			GivePower();
 			LogCallSpells();
 			CheckStable(m->type == SKSE::MessagingInterface::kNewGame);
+			BS::Ride::OnGameLoaded();             // loaded while sitting on a horse: start the riding checks
+			BS::Companion::RequestProtect(3000);  // once the game has settled
 			break;
 		default:
 			break;
