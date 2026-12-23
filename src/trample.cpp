@@ -82,11 +82,11 @@ namespace BS::Trample
 	// Game.ShakeController (global native) - the rumble Convenient Horses gives on every hit
 	static void ShakeController(float left, float right, float duration)
 	{
-		auto vm = RE::SkyrimVM::GetSingleton();
-		if (!vm || !vm->impl) return;
+		auto vm = BS::PapyrusVM();
+		if (!vm) return;
 		RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
 		auto args = RE::MakeFunctionArguments(static_cast<float>(left), static_cast<float>(right), static_cast<float>(duration));
-		vm->impl->DispatchStaticCall("Game"sv, "ShakeController"sv, args, cb);
+		vm->DispatchStaticCall("Game"sv, "ShakeController"sv, args, cb);
 	}
 
 	// impact sound from Skyrim.esm (load-order independent): heavy blunt hit, giant club thud for big targets
@@ -101,7 +101,7 @@ namespace BS::Trample
 		auto desc = big ? bigDesc : smallDesc;
 		if (!desc) return;
 		RE::BSSoundHandle h;
-		if (!am->BuildSoundDataFromDescriptor(h, desc)) return;
+		if (!BS::SoundFromDescriptor(am, h, desc)) return;
 		h.SetPosition(target->GetPosition());
 		if (auto node = target->Get3D()) h.SetObjectToFollow(node);
 		h.SetVolume(std::clamp(volume, 0.3f, 1.0f));
@@ -163,9 +163,9 @@ namespace BS::Trample
 			float frac = (std::min)(0.08f * static_cast<float>(pts), 0.8f);
 			float lostH = g_fall.horseHP - hp(mount), lostR = g_fall.riderHP - hp(player);
 			if (lostH > 1.0f && !mount->IsDead())
-				mount->AsActorValueOwner()->RestoreActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, lostH * frac);
+				BS::RestoreAV(mount->AsActorValueOwner(), RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, lostH * frac);
 			if (lostR > 1.0f && !player->IsDead())
-				player->AsActorValueOwner()->RestoreActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, lostR * frac);
+				BS::RestoreAV(player->AsActorValueOwner(), RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, lostR * frac);
 			if (lostH > 1.0f || lostR > 1.0f) logger::info("sure-footed: horse lost {:.0f}, rider {:.0f}, gave back {:.0f}%", lostH, lostR, frac * 100.0f);
 		}
 	}
@@ -334,9 +334,9 @@ namespace BS::Trample
 			float base = 12.0f + 4.0f * static_cast<float>(pts);
 			float pct = 0.10f + 0.02f * static_cast<float>(pts);
 			float damage = (base + maxHP * pct) * (1.0f - armor * 0.01f) * hm * (unicorn ? 1.5f : 1.0f);
-			if (damage > 0.0f) avo->RestoreActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, -damage);
+			if (damage > 0.0f) BS::RestoreAV(avo, RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, -damage);
 			// 5. horse stamina cost (fixed 8 * angle; never health, never the rider)
-			mount->AsActorValueOwner()->RestoreActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kStamina, -8.0f * hm);
+			BS::RestoreAV(mount->AsActorValueOwner(), RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kStamina, -8.0f * hm);
 			++g_gallop.hits;
 			logger::info("trample: HIT {} [{:08X}] speed {:.0f} angle {:.0f} -> damage {:.0f} (hp {:.0f} -> {:.0f}, armor {:.0f}%), force {:.1f}{}",
 				NameOf(a), a->GetFormID(), mSpeed, angDeg, damage, hpBefore, avo->GetActorValue(RE::ActorValue::kHealth), armor, force,

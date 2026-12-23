@@ -191,8 +191,8 @@ namespace BS
 			if (!obj) continue;
 			player->RemoveItem(obj, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
 			auto avo = horse->AsActorValueOwner();
-			avo->RestoreActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, f.restore);
-			avo->RestoreActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kStamina, f.restore);
+			BS::RestoreAV(avo, RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, f.restore);
+			BS::RestoreAV(avo, RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kStamina, f.restore);
 			float day = std::floor(RE::Calendar::GetSingleton()->GetDaysPassed());
 			if (h->fedDay != day) {
 				h->fedDay = day;

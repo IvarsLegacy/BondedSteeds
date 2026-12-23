@@ -88,15 +88,15 @@ namespace BS::Saddle
 
 	static void PapyrusCall(const char* fn, RE::Actor* horse)
 	{
-		auto vm = RE::SkyrimVM::GetSingleton();
-		if (!vm || !vm->impl) return;
+		auto vm = BS::PapyrusVM();
+		if (!vm) return;
 		RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
 		if (horse) {
 			auto args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(horse));
-			vm->impl->DispatchStaticCall("BS_Actions"sv, fn, args, cb);
+			vm->DispatchStaticCall("BS_Actions"sv, fn, args, cb);
 		} else {
 			auto args = RE::MakeFunctionArguments();
-			vm->impl->DispatchStaticCall("BS_Actions"sv, fn, args, cb);
+			vm->DispatchStaticCall("BS_Actions"sv, fn, args, cb);
 		}
 	}
 
@@ -571,7 +571,12 @@ namespace BS::Saddle
 	void Install()
 	{
 		REL::Relocation<std::uintptr_t> vtbl{ RE::ActivateHandler::VTABLE[0] };
+#ifdef BS_BUILD17
+		// Skyrim 1.7.99+ added two PlayerInputHandler vfuncs before ProcessButton (0x04 -> 0x06), see the 1.7 CommonLib
+		ActivateHook::original = vtbl.write_vfunc(REL::VersionShift(0x04, 2, SKSE::RUNTIME_SSE_1_7_99), ActivateHook::ProcessButton);
+#else
 		ActivateHook::original = vtbl.write_vfunc(0x4, ActivateHook::ProcessButton);
+#endif
 		// (chstyle: no PlayerCharacter::Update hook any more - the jump-off is the CH Papyrus sequence)
 		logger::info("saddle: activate hook installed");
 	}

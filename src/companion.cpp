@@ -35,11 +35,11 @@ namespace BS::Companion
 
 	void DispatchHorse(const char* fn, RE::Actor* horse)
 	{
-		auto vm = RE::SkyrimVM::GetSingleton();
-		if (!vm || !vm->impl || !horse) return;
+		auto vm = BS::PapyrusVM();
+		if (!vm || !horse) return;
 		RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
 		auto args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(horse));
-		vm->impl->DispatchStaticCall("BS_Actions"sv, fn, args, cb);
+		vm->DispatchStaticCall("BS_Actions"sv, fn, args, cb);
 	}
 
 	// ------------------------------------------------------------ fast travel
@@ -134,11 +134,11 @@ namespace BS::Companion
 
 	static void ProtectedDispatch(RE::Actor* a, bool on, std::string_view fn = "Protect"sv)
 	{
-		auto vm = RE::SkyrimVM::GetSingleton();
-		if (!vm || !vm->impl || !a) return;
+		auto vm = BS::PapyrusVM();
+		if (!vm || !a) return;
 		RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
 		auto args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(a), static_cast<bool>(on));
-		vm->impl->DispatchStaticCall("BS_Actions"sv, RE::BSFixedString(fn), args, cb);
+		vm->DispatchStaticCall("BS_Actions"sv, RE::BSFixedString(fn), args, cb);
 	}
 
 	// the same request (horse, on/off) is sent to Papyrus again only after 15 s: normally the alias is set before the

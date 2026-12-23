@@ -42,11 +42,11 @@ namespace BS::UI
 
 		void Dispatch(const char* fn, RE::Actor* horse)
 		{
-			auto vm = RE::SkyrimVM::GetSingleton();
-			if (!vm || !vm->impl || !horse) return;
+			auto vm = BS::PapyrusVM();
+			if (!vm || !horse) return;
 			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
 			auto args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(horse));
-			vm->impl->DispatchStaticCall("BS_Actions"sv, fn, args, cb);
+			vm->DispatchStaticCall("BS_Actions"sv, fn, args, cb);
 		}
 
 		int RowCount()

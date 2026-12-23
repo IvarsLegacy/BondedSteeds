@@ -55,3 +55,9 @@ Papyrus compiler against the vanilla and SKSE script sources.
 ## Mod page
 
 Download, requirements and installation: see the Nexus Mods page of Bonded Steeds.
+
+## Skyrim 1.7 beta build
+
+`tools/build17.ps1` builds the same sources for Skyrim 1.7 against alandtse's CommonLibSSE-NG 22.x
+(`COMMONLIB17_PATH`), in `build17/`. The differences are behind `BS_BUILD17` (see `src/pch.h` and the
+Activate hook in `src/saddle.cpp`).

@@ -257,14 +257,14 @@ namespace BS
 			float target = m.perPoint * static_cast<float>(h.points[m.attr]);
 			float delta = target - h.applied[m.attr];
 			if (std::abs(delta) > 0.001f) {
-				avo->ModActorValue(m.av, delta);
+				BS::ModAV(avo, m.av, delta);
 				h.applied[m.attr] = target;
 				if (m.attr == kSpeed) speed = true;
 			}
 		}
 		if (speed) {  // the engine only picks up a new speed after a carry weight change
-			avo->ModActorValue(RE::ActorValue::kCarryWeight, 0.1f);
-			avo->ModActorValue(RE::ActorValue::kCarryWeight, -0.1f);
+			BS::ModAV(avo, RE::ActorValue::kCarryWeight, 0.1f);
+			BS::ModAV(avo, RE::ActorValue::kCarryWeight, -0.1f);
 		}
 	}
 
