@@ -66,8 +66,8 @@ Function HorseOptions(Actor horse)
 		BondedSteeds.SetMainHorse(horse)
 	ElseIf choice == 4
 		; "Skills..." (MESG 0x802, before Leave) - like the hold menu MESG 0x832: only the skill points of this horse
-		If !BondedSteeds.OpenSkillsMenu(horse)
-			Debug.MessageBox(BondedSteeds.GetStatusText(horse) + "\n\nThe stable menu needs Prisma UI - spend points in the SKSE Menu Framework: Bonded Steeds > Stable.")
+		If BondedSteeds.IsRegistered(horse) && !BondedSteeds.OpenSkillsMenu(horse)
+			Debug.MessageBox(BondedSteeds.GetStatusText(horse) + "\n\nThe skills menu needs Prisma UI or Magelight UI - spend points in the SKSE Menu Framework: Bonded Steeds > Stable.")
 		EndIf
 	EndIf
 EndFunction

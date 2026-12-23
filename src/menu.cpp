@@ -30,7 +30,7 @@ namespace BS::Menu
 			changed |= ImGuiMCP::Checkbox("Double-tap Activate on horseback: jump off backwards", &s.quickDismount);
 			changed |= ImGuiMCP::Checkbox("Double-tap Activate near your horse: mount it (quick mount)", &s.quickMount);
 			ImGuiMCP::SeparatorText("HUD");
-			if (ImGuiMCP::Checkbox("Show health and stamina of the horse you ride (needs Prisma UI)", &s.hudBars)) {
+			if (ImGuiMCP::Checkbox("Show health and stamina of the horse you ride (needs Prisma UI or Magelight UI)", &s.hudBars)) {
 				changed = true;
 				Hud::Refresh();
 			}

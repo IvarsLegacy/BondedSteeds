@@ -2,9 +2,11 @@
 // Levels: horse list -> actions for that horse -> training (spend points). Input: D-pad / left stick up/down, A, B on the
 // controller; W/S or arrows, E or Enter, Tab / Esc / Backspace on the keyboard (remapped Forward/Back/Activate/Tween Menu
 // keys work too); mouse hover + click, wheel, right click = back. The view is focused while open so A/B do not reach the game.
+// 23.12.: Prisma UI or Magelight UI (uihost.cpp). Under Magelight the page sends keyboard and mouse itself (bsKey).
 // Game actions (call, saddlebags, feed) run in Papyrus (BS_Actions) through DispatchStaticCall.
 #include "ui.h"
 #include "PrismaUI_API.h"
+#include "uihost.h"
 #include "perf.h"
 #include "settings.h"
 #include "stable.h"
@@ -286,6 +288,7 @@ namespace BS::UI
 					}
 					auto b = e->AsButtonEvent();
 					if (!b) continue;
+					if (UIHost::IsMagelight() && b->GetDevice() != RE::INPUT_DEVICE::kGamepad) continue;  // the page sends them (bsKey)
 					// release of a held up/down key / D-pad direction: stop the repeat (confirm / back never repeat)
 					if (b->IsUp() && g_mode != 3) {
 						auto c = b->GetIDCode();
@@ -371,6 +374,36 @@ namespace BS::UI
 			SKSE::GetTaskInterface()->AddTask([d] { if (g_open && g_mode != 3 && (d == -1 || d == 1)) Move(d); });
 		}
 
+		// Magelight UI: keys / wheel / right click from the page ("up:1" pressed, "up:0" released; see uihost.cpp)
+		void OnKey(const char* arg)
+		{
+			std::string s = arg ? arg : "";
+			auto c = s.find(':');
+			if (c == std::string::npos) return;
+			const std::string act = s.substr(0, c);
+			const bool pressed = s.substr(c + 1) == "1";
+			if (act == "up" || act == "down") {
+				const int d = act == "up" ? -1 : 1;
+				Hold("kb", d, pressed);
+				if (pressed) SKSE::GetTaskInterface()->AddTask([d] { if (g_open && g_mode != 3) Move(d); });
+				return;
+			}
+			if (!pressed) return;
+			SKSE::GetTaskInterface()->AddTask([act] {
+				if (!g_open || g_mode == 3) return;
+				if (act == "wheelup") Move(-1);
+				else if (act == "wheeldown") Move(1);
+				else if (act == "accept") Accept();
+				else if (act == "back") Back();
+			});
+		}
+
+		// Magelight UI ended the UI mode itself (its toggle key, a load screen): close like our own close
+		void OnClose(const char*)
+		{
+			SKSE::GetTaskInterface()->AddTask([] { Close(); });
+		}
+
 		void OnHover(const char* arg)
 		{
 			int i = arg ? std::atoi(arg) : -1;
@@ -380,9 +413,9 @@ namespace BS::UI
 
 	void Init()
 	{
-		g_prisma = static_cast<PRISMA_UI_API::IVPrismaUI1*>(PRISMA_UI_API::RequestPluginAPI(PRISMA_UI_API::InterfaceVersion::V1));
+		g_prisma = UIHost::Acquire();
 		if (!g_prisma) {
-			logger::info("Prisma UI not installed - the power uses the simple menus");
+			logger::info("neither Prisma UI nor Magelight UI installed - the power uses the simple menus");
 			return;
 		}
 		g_view = g_prisma->CreateView("BondedSteeds/menu.html", OnDomReady);
@@ -391,6 +424,9 @@ namespace BS::UI
 		g_prisma->RegisterJSListener(g_view, "bsHover", OnHover);
 		g_prisma->RegisterJSListener(g_view, "bsMove", OnMove);
 		g_prisma->RegisterJSListener(g_view, "bsRename", OnRename);
+		g_prisma->RegisterJSListener(g_view, "bsKey", OnKey);
+		g_prisma->RegisterJSListener(g_view, "bsClose", OnClose);
+		logger::info("stable menu runs on {}", UIHost::Name());
 		static Input input;
 		if (auto mgr = RE::BSInputDeviceManager::GetSingleton()) mgr->AddEventSink(&input);
 	}
@@ -435,7 +471,11 @@ namespace BS::UI
 			g_prisma->Invoke(g_view, "releaseAll();");
 			Render();
 			g_prisma->Show(g_view);
-			g_prisma->Focus(g_view, true);
+			if (!g_prisma->Focus(g_view, true) && UIHost::IsMagelight()) {  // Magelight UI: another page holds the UI
+				g_prisma->Hide(g_view);
+				RE::DebugNotification("Another menu is open - close it first.");
+				return;
+			}
 			g_open = true;
 		});
 		return true;

@@ -43,9 +43,13 @@ Function CallHorse(Actor horse) Global
 		EndIf
 		horse.SetAngle(0.0, 0.0, horse.GetAngleZ() + horse.GetHeadingAngle(player))
 	EndIf
+	; fix 23.12.: a called horse follows the player afterwards - before, a horse on "Wait here" came running and
+	; then walked back to its old spot (its own package took over again)
+	SetFollow(horse)
 	horse.EvaluatePackage()
 	Debug.Notification(horse.GetDisplayName() + " answers your call.")
 	RunToPlayer(horse, player)
+	BondedSteeds.RefreshStableMenu()
 EndFunction
 
 Function PutBehind(Actor horse, Actor player) Global
@@ -54,18 +58,14 @@ Function PutBehind(Actor horse, Actor player) Global
 	horse.SetAngle(0.0, 0.0, player.GetAngleZ())
 EndFunction
 
-; the horse runs to the player (PathToReference, run speed). No path (no navmesh, 3D not ready yet): one more try a
-; moment later, then it is put 300 units behind the player like before - a call never ends with the horse far away.
+; the called horse follows (BS_HorseFollowPlayer: it runs in and stops 300-500 units away - 23.12.: no PathToReference
+; any more, that ran right into the player). Still far after a few seconds (no path, 3D not ready): it is put 300
+; units behind the player - a call never ends with the horse far away.
 Function RunToPlayer(Actor horse, Actor player) Global
-	Int tries = 0
-	While tries < 2 && horse.GetDistance(player) > 350.0
-		If !horse.Is3DLoaded()
-			Utility.Wait(0.5)
-		EndIf
-		If !horse.PathToReference(player, 1.0)
-			Utility.Wait(0.5)
-		EndIf
-		tries += 1
+	Int waited = 0
+	While waited < 16 && horse.GetDistance(player) > 1200.0
+		Utility.Wait(0.5)
+		waited += 1
 	EndWhile
 	If horse.GetDistance(player) > 1200.0 && !player.IsOnMount()
 		Cell here = player.GetParentCell()
@@ -103,8 +103,8 @@ Function HoldMenu(Actor horse) Global
 		Feed(horse)
 	ElseIf choice == 4
 		; Skills...: only the skill points of this horse (Prisma skills menu, Back closes); the big stable menu stays on Call Horse
-		If !BondedSteeds.OpenSkillsMenu(horse)
-			Debug.MessageBox(BondedSteeds.GetStatusText(horse) + "\n\nThe skills menu needs Prisma UI - spend points in the SKSE Menu Framework: Bonded Steeds > Stable.")
+		If BondedSteeds.IsRegistered(horse) && !BondedSteeds.OpenSkillsMenu(horse)
+			Debug.MessageBox(BondedSteeds.GetStatusText(horse) + "\n\nThe skills menu needs Prisma UI or Magelight UI - spend points in the SKSE Menu Framework: Bonded Steeds > Stable.")
 		EndIf
 	EndIf
 EndFunction
@@ -160,24 +160,39 @@ ReferenceAlias Function FollowAlias() Global
 EndFunction
 
 Function Follow(Actor horse) Global
-	ReferenceAlias a = FollowAlias()
-	If horse && a
-		Actor before = a.GetActorReference()
-		horse.SetDontMove(False)
-		a.ForceRefTo(horse)
-		If before && before != horse
-			before.EvaluatePackage()
-		EndIf
+	If SetFollow(horse)
 		horse.EvaluatePackage()
 		Debug.Notification(horse.GetDisplayName() + " follows you.")
 	EndIf
 	BondedSteeds.RefreshStableMenu()
 EndFunction
 
+; puts the horse into the follow alias (one horse follows at a time; the one before now waits where it is)
+Bool Function SetFollow(Actor horse) Global
+	ReferenceAlias a = FollowAlias()
+	If !horse || !a
+		Return False
+	EndIf
+	Actor before = a.GetActorReference()
+	Stay(horse, False)
+	horse.SetDontMove(False)
+	a.ForceRefTo(horse)
+	If before && before != horse
+		If BondedSteeds.IsRegistered(before)
+			Stay(before, True)
+		EndIf
+		before.EvaluatePackage()
+	EndIf
+	Return True
+EndFunction
+
 Function Wait(Actor horse) Global
 	ReferenceAlias a = FollowAlias()
 	If horse && a && a.GetActorReference() == horse
 		a.Clear()
+	EndIf
+	If horse
+		Stay(horse, True)
 		horse.EvaluatePackage()
 	EndIf
 	If horse
@@ -200,9 +215,29 @@ Function Bring(Actor horse) Global
 	horse.EvaluatePackage()
 EndFunction
 
+; waiting (23.12.): a horse of the stable that does not follow sits in one of the 32 aliases of BS_StayQuest (vanilla
+; DoNothing package) and stays where you left it - without, its own package walked it back to its old spot
+Function Stay(Actor horse, Bool on) Global
+	If !horse
+		Return
+	EndIf
+	If on
+		ReferenceAlias f = FollowAlias()
+		If f && f.GetActorReference() == horse
+			Return  ; the following horse never waits
+		EndIf
+	EndIf
+	InAlias(Game.GetFormFromFile(0x834, "BondedSteeds.esp") as Quest, horse, on)
+	horse.EvaluatePackage()
+EndFunction
+
 ; protection: horse in one of the 32 essential aliases of BS_ProtectQuest (on) or out of it (off)
 Function Protect(Actor horse, Bool on) Global
-	Quest q = Game.GetFormFromFile(0x831, "BondedSteeds.esp") as Quest
+	InAlias(Game.GetFormFromFile(0x831, "BondedSteeds.esp") as Quest, horse, on)
+EndFunction
+
+; horse into a free alias of one of the 32-alias quests (on) or out of it (off)
+Function InAlias(Quest q, Actor horse, Bool on) Global
 	If !q || !horse
 		Return
 	EndIf

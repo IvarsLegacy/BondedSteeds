@@ -110,10 +110,19 @@ namespace BS::Companion
 		return q;
 	}
 
-	static std::set<RE::FormID> ProtectedRefs()
+	// 23.12.: horses of the stable that do not follow wait where you left them (BS_StayQuest, vanilla DoNothing package)
+	static RE::TESQuest* StayQuest()
+	{
+		static RE::TESQuest* const q = [] {
+			auto dh = RE::TESDataHandler::GetSingleton();
+			return dh ? dh->LookupForm<RE::TESQuest>(0x834, "BondedSteeds.esp") : nullptr;
+		}();
+		return q;
+	}
+
+	static std::set<RE::FormID> AliasRefs(RE::TESQuest* q)
 	{
 		std::set<RE::FormID> out;
-		auto q = ProtectQuest();
 		if (!q) return out;
 		RE::BSReadLockGuard l(q->aliasAccessLock);
 		for (auto& [id, handle] : q->refAliasMap)
@@ -121,13 +130,15 @@ namespace BS::Companion
 		return out;
 	}
 
-	static void ProtectedDispatch(RE::Actor* a, bool on)
+	static std::set<RE::FormID> ProtectedRefs() { return AliasRefs(ProtectQuest()); }
+
+	static void ProtectedDispatch(RE::Actor* a, bool on, std::string_view fn = "Protect"sv)
 	{
 		auto vm = RE::SkyrimVM::GetSingleton();
 		if (!vm || !vm->impl || !a) return;
 		RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
 		auto args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(a), static_cast<bool>(on));
-		vm->impl->DispatchStaticCall("BS_Actions"sv, "Protect"sv, args, cb);
+		vm->impl->DispatchStaticCall("BS_Actions"sv, RE::BSFixedString(fn), args, cb);
 	}
 
 	// the same request (horse, on/off) is sent to Papyrus again only after 15 s: normally the alias is set before the
@@ -138,6 +149,7 @@ namespace BS::Companion
 		std::chrono::steady_clock::time_point at;
 	};
 	static std::unordered_map<RE::FormID, Sent> g_sent;
+	static std::unordered_map<RE::FormID, Sent> g_sentStay;
 
 	// returns true when Papyrus was asked to change something
 	static bool Protect()
@@ -145,7 +157,9 @@ namespace BS::Companion
 		Perf::Scope perf("companion.protect");
 		bool on = Settings::Get().protect;
 		auto prot = ProtectedRefs();
-		std::vector<std::pair<RE::Actor*, bool>> todo;
+		auto stay = AliasRefs(StayQuest());
+		auto following = FollowingHorse();
+		std::vector<std::pair<RE::Actor*, bool>> todo, todoStay;
 		{
 			auto& st = Stable::Get();
 			std::scoped_lock l(st.lock);
@@ -154,23 +168,32 @@ namespace BS::Companion
 				if (!a || a->IsDead()) continue;
 				bool is = prot.contains(h.ref);
 				if (on != is) todo.emplace_back(a, on);
+				bool wait = a != following;  // every horse of the stable waits where it is, except the following one
+				if (wait != stay.contains(h.ref)) todoStay.emplace_back(a, wait);
 			}
 			for (auto id : prot)  // horses that left the stable are taken out again
 				if (!st.FindByRef(id))
 					if (auto a = RE::TESForm::LookupByID<RE::Actor>(id)) todo.emplace_back(a, false);
+			for (auto id : stay)
+				if (!st.FindByRef(id))
+					if (auto a = RE::TESForm::LookupByID<RE::Actor>(id)) todoStay.emplace_back(a, false);
 		}
 		const auto now = std::chrono::steady_clock::now();
-		std::erase_if(g_sent, [&](const auto& e) { return now - e.second.at > std::chrono::seconds(15); });
 		bool sent = false;
-		for (auto& [a, v] : todo) {
-			auto [it, fresh] = g_sent.try_emplace(a->GetFormID(), Sent{ v, now });
-			if (!fresh) {
-				if (it->second.on == v) continue;  // sent recently, Papyrus is still on it (or cannot do it)
-				it->second = Sent{ v, now };
+		auto send = [&](auto& list, auto& sentMap, std::string_view fn) {
+			std::erase_if(sentMap, [&](const auto& e) { return now - e.second.at > std::chrono::seconds(15); });
+			for (auto& [a, v] : list) {
+				auto [it, fresh] = sentMap.try_emplace(a->GetFormID(), Sent{ v, now });
+				if (!fresh) {
+					if (it->second.on == v) continue;  // sent recently, Papyrus is still on it (or cannot do it)
+					it->second = Sent{ v, now };
+				}
+				ProtectedDispatch(a, v, fn);
+				sent = true;
 			}
-			ProtectedDispatch(a, v);
-			sent = true;
-		}
+		};
+		send(todo, g_sent, "Protect"sv);
+		send(todoStay, g_sentStay, "Stay"sv);
 		return sent;
 	}
 

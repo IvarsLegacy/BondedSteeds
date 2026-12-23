@@ -6,6 +6,7 @@
 0x830 QUST follow quest (alias FollowHorse)    0x831 QUST protection quest (32 essential aliases)
 0x820 SNDR whistle                     0x821 SOUN whistle (played when a horse is called)
 0x832 MESG hold-Activate menu at the horse (Follow me / Wait here / Saddlebags / Feed / Skills... / Cancel)
+0x833 PACK horse follow package (DefaultFollowPlayer with horse-sized distances)   0x834 QUST stay quest (32 aliases, DoNothing)
 0x803 (take into stable) is no longer shown - kept so that no FormID moves
 The fixed IDs are used by BondedSteeds.dll (0x800 power, 0x810 Horse Feed)."""
 import os, struct, sys, zlib
@@ -18,7 +19,7 @@ SKYRIM = os.path.join(DATA, 'Skyrim.esm')
 
 def vanilla(fids):
     d = open(SKYRIM, 'rb').read(); hs = struct.unpack_from('<I', d, 4)[0]; out = {}
-    want_groups = (b'MGEF', b'SPEL', b'ALCH')
+    want_groups = (b'MGEF', b'SPEL', b'ALCH', b'PACK')
     def walk(a, b):
         i = a
         while i < b:
@@ -46,7 +47,7 @@ tmp = os.path.join(HERE, '_empty.esp'); empty(tmp)
 p = Plugin(tmp)
 OWN = p.own << 24
 F = lambda low: OWN | low
-V = vanilla({0x109110, 0xAA01D, 0x64B40})
+V = vanilla({0x109110, 0xAA01D, 0x64B40, 0x4B037})
 
 horse_menu = p.add_record('MESG', 'BS_HorseMenu', [
     [b'DESC', zs('Your horse\n\nLevel %.0f - %.0f free point(s).')], [b'INAM', b'\0\0\0\0'], [b'DNAM', struct.pack('<I', 1)],
@@ -114,13 +115,22 @@ whistle_sd = p.add_record('SNDR', 'BS_WhistleSD', [
     [b'LNAM', struct.pack('<I', 0)], [b'BNAM', bytes([0, 4, 0x80, 0]) + struct.pack('<H', 0)]], fid=F(0x820))[3]
 p.add_record('SOUN', 'BS_Whistle', [[b'SDSC', struct.pack('<I', whistle_sd)]], fid=F(0x821))
 
-# ---- follow quest: alias 0 'FollowHorse' runs the vanilla DefaultFollowPlayer package (0x4B037, referenced, not changed)
+# ---- follow package for horses (23.12.): DefaultFollowPlayer (0x4B037) keeps 128-256 units - made for people; a horse
+# is about as long as that, so it kept walking into the player and swayed back and forth. Same package with 300-500
+# units (Convenient Horses keeps its player horse 300-400 near, 400-800 far).
+fp = [list(x) for x in V[0x4B037] if x[0] != b'EDID']
+floats = [i for i, x in enumerate(fp) if x[0] == b'CNAM' and fp[i - 1] == [b'ANAM', b'Float\0']]
+assert len(floats) == 2 and struct.unpack('<f', fp[floats[0]][1])[0] == 128.0 and struct.unpack('<f', fp[floats[1]][1])[0] == 256.0
+fp[floats[0]][1] = struct.pack('<f', 300.0); fp[floats[1]][1] = struct.pack('<f', 500.0)
+p.add_record('PACK', 'BS_HorseFollowPlayer', fp, fid=F(0x833))
+
+# ---- follow quest: alias 0 'FollowHorse' runs BS_HorseFollowPlayer (0x833); priority above the stay quest
 p.add_record('QUST', 'BS_FollowQuest', [
     [b'FULL', zs('Bonded Steeds - Following Horse')],
-    [b'DNAM', struct.pack('<HBBII', 0x0001, 50, 0, 0, 0)],
+    [b'DNAM', struct.pack('<HBBII', 0x0001, 60, 0, 0, 0)],
     [b'ANAM', struct.pack('<I', 1)],
     [b'ALST', struct.pack('<I', 0)], [b'ALID', zs('FollowHorse')], [b'FNAM', struct.pack('<I', 0x0002 | 0x0080 | 0x0200)],
-    [b'ALPC', struct.pack('<I', 0x0004B037)], [b'ALED', b'']], fid=F(0x830))
+    [b'ALPC', struct.pack('<I', F(0x833))], [b'ALED', b'']], fid=F(0x830))
 
 # ---- protection quest: 32 essential aliases; horses of the stable are put in them (knocked out instead of killed)
 prot = [[b'FULL', zs('Bonded Steeds - Protected Horses')], [b'DNAM', struct.pack('<HBBII', 0x0001, 50, 0, 0, 0)], [b'ANAM', struct.pack('<I', 32)]]
@@ -128,13 +138,21 @@ for i in range(32):
     prot += [[b'ALST', struct.pack('<I', i)], [b'ALID', zs('Horse%02d' % i)], [b'FNAM', struct.pack('<I', 0x0002 | 0x0040 | 0x0080 | 0x0200)], [b'ALED', b'']]
 p.add_record('QUST', 'BS_ProtectQuest', prot, fid=F(0x831))
 
+# ---- stay quest (23.12.): horses of the stable that do not follow wait where you left them (vanilla DoNothing 0x654E2,
+# like the wait package of Convenient Horses) - before, a horse on "Wait here" walked back to its old spot
+stay = [[b'FULL', zs('Bonded Steeds - Waiting Horses')], [b'DNAM', struct.pack('<HBBII', 0x0001, 50, 0, 0, 0)], [b'ANAM', struct.pack('<I', 32)]]
+for i in range(32):
+    stay += [[b'ALST', struct.pack('<I', i)], [b'ALID', zs('Stay%02d' % i)], [b'FNAM', struct.pack('<I', 0x0002 | 0x0080 | 0x0200)],
+             [b'ALPC', struct.pack('<I', 0x000654E2)], [b'ALED', b'']]
+p.add_record('QUST', 'BS_StayQuest', stay, fid=F(0x834))
+
 # ---- small menu when Activate is held at your horse (BS_Actions.HoldMenu, opened by BondedSteeds.dll)
 p.add_record('MESG', 'BS_HoldMenu', [
     [b'DESC', zs('Your horse - level %.0f, %.0f free point(s).')], [b'INAM', struct.pack('<I', 0)], [b'DNAM', struct.pack('<I', 1)],
     [b'ITXT', zs('Follow me')], [b'ITXT', zs('Wait here')], [b'ITXT', zs('Saddlebags')], [b'ITXT', zs('Feed')], [b'ITXT', zs('Skills...')], [b'ITXT', zs('Cancel')]],
     fid=F(0x832))
 
-p.next_id = 0x833
+p.next_id = 0x835
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'BondedSteeds.esp')
 p.save(out, esl=True)
 os.remove(tmp)

@@ -7,6 +7,7 @@
 // switched off and while the stable menu is open. Setting [HUD] HorseBars (SKSE Menu Framework: Bonded Steeds > Settings).
 #include "hud.h"
 #include "PrismaUI_API.h"
+#include "uihost.h"
 #include "perf.h"
 #include "settings.h"
 #include "ui.h"
@@ -120,9 +121,9 @@ namespace BS::Hud
 
 	void Init()
 	{
-		g_prisma = static_cast<PRISMA_UI_API::IVPrismaUI1*>(PRISMA_UI_API::RequestPluginAPI(PRISMA_UI_API::InterfaceVersion::V1));
+		g_prisma = UIHost::Acquire();  // Prisma UI or Magelight UI (uihost.cpp)
 		if (!g_prisma) {
-			logger::info("Prisma UI not installed - no horse health / stamina bars");
+			logger::info("neither Prisma UI nor Magelight UI installed - no horse health / stamina bars");
 			return;
 		}
 		g_view = g_prisma->CreateView("BondedSteeds/hud.html", OnDomReady);

@@ -18,7 +18,7 @@ namespace BS::Papyrus
 	bool AddHorse(Tag*, RE::Actor* a)
 	{
 		// the player's own choice (hold Activate at a horse / Call Horse on its back -> Take into your stable)
-		if (!a || a->IsDead() || !IsRideable(a)) return false;
+		if (!a || a->IsDead() || !IsRideable(a) || BelongsToOther(a)) return false;
 		std::scoped_lock l(S().lock);
 		bool ok = S().Add(a);
 		if (ok) {

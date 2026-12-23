@@ -80,6 +80,7 @@ namespace BS
 	RE::Actor* ActorOf(RE::FormID id);
 	bool IsRideable(RE::Actor* a);       // horses, unicorns: ActorTypeHorse on the actor base or the race
 	bool IsOwnedByPlayer(RE::Actor* a);  // owner is the player or the player faction (bought horses)
+	bool BelongsToOther(RE::Actor* a);   // a follower's or another NPC's horse: never offered, never taken in
 	// 11.12. runde4: disabled through an enable parent - typically a horse of a player-home mod that is only switched on
 	// once it is bought there (e.g. Torvi: White River Farm, Smoca: dt_hjertesten hall). Enable() fails on it
 	// ("cannot enable an object with an enable state parent"), so it can not be called and is not taken in by the import.

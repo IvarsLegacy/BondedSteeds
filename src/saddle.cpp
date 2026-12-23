@@ -486,7 +486,7 @@ namespace BS::Saddle
 				if (cfg.holdMenu && aimed) {
 					auto own = OwnHorse(aimed);
 					auto any = aimed->As<RE::Actor>();
-					if (any && (own || (IsRideable(any) && !any->IsDead() && !any->IsHostileToActor(player)))) {
+					if (any && (own || (IsRideable(any) && !any->IsDead() && !any->IsHostileToActor(player) && !BelongsToOther(any)))) {
 						horse = any->GetHandle();
 						foreign = !own;
 						held = false;

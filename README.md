@@ -4,6 +4,10 @@ Source code of **Bonded Steeds**, a horse system for Skyrim SE 1.5.97 and AE 1.6
 a stable for all your horses, levels and skill points per horse, saddlebags, the Call Horse power,
 trampling enemies, quick mount / dismount, harvesting and talking from the saddle and horse health / stamina bars.
 
+Bonded Steeds replaces Convenient Horses. It only manages the player's own stable horses: horses of followers
+and other NPCs are never offered, taken in or changed (`BelongsToOther` in `src/stable.cpp`), and it does not
+interact with follower frameworks.
+
 Current version: **1.0.0**
 
 Copyright (C) 2026 LencevioX. Released under the GNU General Public License v3.0 (see `LICENSE`).
@@ -15,11 +19,12 @@ The SKSE plugin is built with [CommonLibSSE-NG](https://github.com/alandtse/Comm
 |---|---|
 | `src/` | SKSE plugin `BondedSteeds.dll` (C++23, xmake, CommonLibSSE-NG) |
 | `papyrus/` | Papyrus sources (`BondedSteeds.psc`, `BS_Actions.psc`, `BS_CallEffect.psc`) |
-| `view/BondedSteeds/` | Prisma UI pages (stable menu `menu.html`, horse bars `hud.html`) |
+| `view/BondedSteeds/` | UI pages (stable menu `menu.html`, horse bars `hud.html`), shown by Prisma UI or Magelight UI (`src/uihost.cpp`) |
 | `tools/esp/` | Python builder for `BondedSteeds.esp` (`bs_build.py`, uses `esplib.py`), the small patch scripts used during development and `make_whistle.py`, which synthesises the call whistle |
 | `assets/` | The call whistle sound (`BS_Whistle.wav`, made with `make_whistle.py`, no third-party audio) |
 
 `src/PrismaUI_API.h` is the API header published by Prisma UI for use in other mods.
+`src/MagelightUI_API.h` is the API header of Magelight UI by Severause (MIT, see `src/MagelightUI_API.LICENSE.txt`).
 `src/SKSEMenuFramework.h` is the API header of SKSE Menu Framework (GPL-3.0).
 
 ## Building the SKSE plugin

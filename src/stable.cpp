@@ -53,6 +53,20 @@ namespace BS
 		return owner && (owner == player->GetActorBase() || owner == RE::TESForm::LookupByID<RE::TESFaction>(0x00000DB1));
 	}
 
+	// the mod is bound to the player only: horses of followers (any follower framework) and of other NPCs are left alone.
+	// Signs: owned by an NPC other than the player, a player teammate, in CurrentFollowerFaction, or ridden by someone else.
+	bool BelongsToOther(RE::Actor* a)
+	{
+		auto player = RE::PlayerCharacter::GetSingleton();
+		if (!a || !player) return false;
+		if (auto owner = a->GetOwner(); owner && owner->Is(RE::FormType::NPC) && owner != player->GetActorBase()) return true;
+		if (a->IsPlayerTeammate()) return true;
+		if (auto fol = RE::TESForm::LookupByID<RE::TESFaction>(0x0005C84E); fol && a->IsInFaction(fol)) return true;
+		RE::NiPointer<RE::Actor> rider;
+		if (a->GetMountedBy(rider) && rider && rider.get() != player) return true;
+		return false;
+	}
+
 	bool HeldByOwnerMod(RE::Actor* a)
 	{
 		return a && a->IsDisabled() && a->extraList.HasType(RE::ExtraDataType::kEnableStateParent);
@@ -83,7 +97,7 @@ namespace BS
 		auto player = RE::PlayerCharacter::GetSingleton();
 		if (!player) return nullptr;
 		auto ok = [&](RE::Actor* a) {
-			if (!a || a == player || a->IsDead() || a->IsDisabled() || !a->Is3DLoaded() || Find(a) || !IsRideable(a)) return false;
+			if (!a || a == player || a->IsDead() || a->IsDisabled() || !a->Is3DLoaded() || Find(a) || !IsRideable(a) || BelongsToOther(a)) return false;
 			RE::NiPointer<RE::Actor> rider;
 			return !(a->GetMountedBy(rider) && rider);
 		};
