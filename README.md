@@ -34,12 +34,14 @@ CommonLibSSE-NG with its xmake build files.
 
 ```
 git clone https://github.com/alandtse/CommonLibSSE-NG lib/commonlibsse-ng
-xmake f -m release
+xmake f -m release --skyrim_se=y --skyrim_ae=y --skyrim_vr=n
 xmake build BondedSteeds
 ```
 
 Or set `COMMONLIBSSE_NG` to the folder of your own CommonLibSSE-NG copy. The DLL targets SE and AE
-(`runtime = 'se_ae'`, Address Library, no fixed offsets).
+(`runtime = 'se_ae'`, Address Library, no fixed offsets). Enable both `skyrim_se` and `skyrim_ae`:
+with only one of them the DLL looks for just that game's Address Library file (1.0.0 shipped SE-only
+by mistake and failed on AE with "failed to open address library").
 
 ## Building the plugin file
 
