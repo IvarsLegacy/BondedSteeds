@@ -26,8 +26,9 @@ namespace BS::UI
 		int                         g_cursor = 0;
 		RE::FormID                  g_horse = 0;   // horse of the action / training page
 
-		enum Action { kCall, kFollow, kWait, kMain, kBags, kFeed, kTrain, kRename, kBack, kActionCount };
-		const char* kActionText[kActionCount] = { "Call to me", "Follow me", "Wait here", "Make main horse", "Open saddlebags", "Feed", "Training (spend points)", "Rename", "Back" };
+		enum Action { kCall, kFollow, kWait, kMain, kBags, kFeed, kTrain, kRename, kRelease, kBack, kActionCount };
+		const char* kActionText[kActionCount] = { "Call to me", "Follow me", "Wait here", "Make main horse", "Open saddlebags", "Feed", "Training (spend points)", "Rename", "Release from stable", "Back" };
+		bool                        g_confirmRelease = false;  // "Release from stable" chosen once: the second choice releases
 
 		std::string Esc(const std::string& s)
 		{
@@ -114,6 +115,15 @@ namespace BS::UI
 						if (i == kFollow) { detail = following ? "now: following you" : "walks after you"; if (following) cls = "on"; }
 						if (i == kWait) { detail = following ? "stays where it is" : "now: staying"; if (!following) cls = "on"; }
 						if (i == kTrain) detail = Stable::FreePoints(*h) > 0 ? std::format("{} free point(s)", Stable::FreePoints(*h)) : "no free points";
+						if (i == kRelease) {
+							if (g_confirmRelease) {
+								add("Really release? Choose again", "it leaves your stable", "on",
+									"Level, skill points and the main-horse mark are lost. Saddlebag items go to your inventory. It stays a normal horse in the world. Any other row: keep it.");
+								continue;
+							}
+							add(kActionText[i], "it leaves your stable", "", "Asks once more. Saddlebag items go to your inventory; level and skills are lost.");
+							continue;
+						}
 						add(kActionText[i], detail, cls);
 					}
 				} else {
@@ -147,6 +157,7 @@ namespace BS::UI
 
 		void Back()
 		{
+			g_confirmRelease = false;
 			if (g_skillsOnly) { Close(); return; }  // the skills menu has no other pages
 			if (g_mode == 2) { g_mode = 1; g_cursor = kTrain; }
 			else if (g_mode == 1) { g_mode = 0; g_cursor = 0; }
@@ -187,6 +198,7 @@ namespace BS::UI
 				}
 			} else if (g_mode == 1) {
 				auto horse = ActorOf(g_horse);
+				if (g_cursor != kRelease) g_confirmRelease = false;
 				switch (g_cursor) {
 				case kCall: {
 					auto& stc = Stable::Get();
@@ -212,6 +224,13 @@ namespace BS::UI
 						g_prisma->Invoke(g_view, std::format(R"(askName("{}");)", Esc(horse->GetDisplayFullName())).c_str());
 					}
 					return;
+				case kRelease:
+					if (!g_confirmRelease) { g_confirmRelease = true; break; }
+					g_confirmRelease = false;
+					logger::info("stable menu: release {} {:08X}", horse ? horse->GetDisplayFullName() : "missing horse", g_horse);
+					g_mode = 0; g_cursor = 0;
+					Dispatch("ReleaseHorse", horse);  // Papyrus empties the saddlebag, removes it and refreshes the menu
+					break;
 				default: Back(); return;
 				}
 			} else {
@@ -227,6 +246,7 @@ namespace BS::UI
 			int n = RowCount();
 			if (n <= 0) return;
 			g_cursor = (g_cursor + d + n) % n;
+			if (g_confirmRelease) { g_confirmRelease = false; Render(); return; }
 			if (g_prisma && g_view) g_prisma->Invoke(g_view, std::format("setCursor({});", g_cursor).c_str());
 		}
 
@@ -477,6 +497,7 @@ namespace BS::UI
 				return;
 			}
 			g_open = true;
+			g_confirmRelease = false;
 		});
 		return true;
 	}

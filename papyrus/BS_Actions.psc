@@ -86,6 +86,36 @@ Function Release(Actor horse) Global
 	EndIf
 EndFunction
 
+; "Release from stable" (stable menu / menu page, after a confirmation): the horse leaves the stable and stays a
+; normal horse in the world. Saddlebag items go to the player, the saddlebag container is deleted.
+Function ReleaseHorse(Actor horse) Global
+	If !horse || !BondedSteeds.IsRegistered(horse)
+		Return
+	EndIf
+	Actor player = Game.GetPlayer()
+	String n = horse.GetDisplayName()
+	ObjectReference bag = BondedSteeds.GetSaddlebag(horse)
+	ReferenceAlias f = FollowAlias()
+	If f && f.GetActorReference() == horse
+		f.Clear()
+	EndIf
+	BondedSteeds.RemoveHorse(horse)
+	Stay(horse, False)
+	Protect(horse, False)
+	Release(horse)
+	horse.EvaluatePackage()
+	If bag
+		If bag.GetNumItems() > 0
+			bag.RemoveAllItems(player, True, True)
+			Debug.Notification("The things in " + n + "'s saddlebags are now in your inventory.")
+		EndIf
+		bag.Disable()
+		bag.Delete()
+	EndIf
+	Debug.Notification(n + " has left your stable.")
+	BondedSteeds.RefreshStableMenu()
+EndFunction
+
 ; Activate held at your horse (BondedSteeds.dll): small vanilla menu
 Function HoldMenu(Actor horse) Global
 	Message m = Game.GetFormFromFile(0x832, "BondedSteeds.esp") as Message

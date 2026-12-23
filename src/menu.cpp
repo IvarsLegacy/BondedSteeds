@@ -86,6 +86,7 @@ namespace BS::Menu
 			}
 			int i = 0;
 			RE::FormID makeMain = 0;
+			RE::FormID releaseRef = 0;
 			for (auto& h : st.horses) {
 				auto a = ActorOf(h.ref);
 				std::string title = std::format("{}  -  level {}{}###horse{}", a ? a->GetDisplayFullName() : "Horse", h.level, h.ref == st.mainHorse ? "  (main)" : "", i);
@@ -126,11 +127,33 @@ namespace BS::Menu
 					}
 					ImGuiMCP::Text("Saddlebags: %.0f carry weight", Stable::BagCapacity(h));
 					if (h.ref != st.mainHorse && ImGuiMCP::Button("Make main horse")) makeMain = h.ref;
+					// release with one more click to confirm (saddlebag items go to the player, Papyrus BS_Actions.ReleaseHorse)
+					static RE::FormID s_confirmRelease = 0;
+					if (s_confirmRelease != h.ref) {
+						if (h.ref != st.mainHorse) ImGuiMCP::SameLine();
+						if (ImGuiMCP::Button("Release from stable")) s_confirmRelease = h.ref;
+					} else {
+						ImGuiMCP::TextWrapped("Release this horse? Level and skill points are lost, saddlebag items go to your inventory. It stays a normal horse.");
+						if (ImGuiMCP::Button("Yes, release")) { releaseRef = h.ref; s_confirmRelease = 0; }
+						ImGuiMCP::SameLine();
+						if (ImGuiMCP::Button("Keep it")) s_confirmRelease = 0;
+					}
 					ImGuiMCP::PopID();
 				}
 				++i;
 			}
 			if (makeMain) st.mainHorse = makeMain;
+			if (releaseRef) {
+				SKSE::GetTaskInterface()->AddTask([releaseRef] {
+					auto horse = RE::TESForm::LookupByID<RE::Actor>(releaseRef);
+					auto vm = BS::PapyrusVM();
+					if (!horse || !vm) return;
+					logger::info("menu page: release {} {:08X}", horse->GetDisplayFullName(), releaseRef);
+					RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
+					auto args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(horse));
+					vm->DispatchStaticCall("BS_Actions"sv, "ReleaseHorse"sv, args, cb);
+				});
+			}
 		}
 	}
 
