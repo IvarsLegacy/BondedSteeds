@@ -1,0 +1,143 @@
+// Bonded Steeds page for SKSE Menu Framework: settings and the stable (levels, points). Optional.
+#include "menu.h"
+#include "SKSEMenuFramework.h"
+#include "perf.h"
+#include "settings.h"
+#include "stable.h"
+#include "hud.h"
+
+namespace BS::Menu
+{
+	namespace
+	{
+		// 11.12. perf pass: a dragged slider changes its value on every frame - the INI (15 WritePrivateProfileString
+		// calls, each one opens and rewrites the file) was written on every one of those frames. Now checkboxes and
+		// buttons still save at once; slider changes are saved when the slider is let go, at the latest every 0.5 s.
+		bool                                  g_sliderDirty = false;
+		std::chrono::steady_clock::time_point g_lastSave{};
+
+		void __stdcall RenderSettings()
+		{
+			Perf::Scope perf("mcm.settings");
+			auto& s = Settings::Get();
+			bool changed = false;
+			bool sliderChanged = false, sliderActive = false;
+			ImGuiMCP::SeparatorText("Horse call");
+			changed |= ImGuiMCP::Checkbox("Call Horse opens the stable menu (off: always calls the main horse - also switchable in the stable menu itself; with the menu off, skill points: hold Activate at your horse -> Skills...)", &s.callMenu);
+			ImGuiMCP::SeparatorText("Controls (Activate: A on the controller, E on the keyboard - remapped keys work too)");
+			changed |= ImGuiMCP::Checkbox("Hold Activate at your horse: Follow / Wait / Saddlebags / Feed", &s.holdMenu);
+			changed |= ImGuiMCP::Checkbox("Double-tap Activate on horseback: jump off backwards", &s.quickDismount);
+			changed |= ImGuiMCP::Checkbox("Double-tap Activate near your horse: mount it (quick mount)", &s.quickMount);
+			ImGuiMCP::SeparatorText("HUD");
+			if (ImGuiMCP::Checkbox("Show health and stamina of the horse you ride (needs Prisma UI)", &s.hudBars)) {
+				changed = true;
+				Hud::Refresh();
+			}
+			ImGuiMCP::SeparatorText("Stable");
+			ImGuiMCP::TextWrapped("Horses join your stable only when you add them: hold Activate at the horse (or use Call Horse on its back) -> Take into your stable, or + Add nearby horse.");
+			changed |= ImGuiMCP::Checkbox("Saddlebags have a weight limit", &s.saddlebagLimit);
+			changed |= ImGuiMCP::Checkbox("Horses are knocked out instead of killed", &s.protect);
+			changed |= ImGuiMCP::Checkbox("Fast travel takes your horse along (following or close by)", &s.travel);
+			changed |= ImGuiMCP::Checkbox("Harvest, pick up and loot from the saddle (Activate)", &s.saddleLoot);
+			changed |= ImGuiMCP::Checkbox("Talk to people from the saddle (Activate)", &s.saddleTalk);
+			changed |= ImGuiMCP::Checkbox("Galloping horses run enemies down (Trample)", &s.trample);
+			changed |= ImGuiMCP::Checkbox("Trample also hits people who are not hostile", &s.trampleAll);
+			changed |= ImGuiMCP::Checkbox("Notifications (level up, joining the stable)", &s.notifications);
+			if (ImGuiMCP::Button("Add the horse next to me")) {
+				SKSE::GetTaskInterface()->AddTask([] {
+					auto& st = Stable::Get();
+					std::scoped_lock l(st.lock);
+					if (auto a = st.NearestForeignHorse(800.0f); a && st.Add(a, false)) {
+						if (auto h = st.Find(a)) st.Apply(*h);
+						RE::DebugNotification(std::format("{} joins your stable.", a->GetDisplayFullName()).c_str());
+					} else {
+						RE::DebugNotification("There is no horse next to you that is not in your stable yet.");
+					}
+				});
+			}
+			ImGuiMCP::SeparatorText("Levels");
+			ImGuiMCP::SetNextItemWidth(260.0f);
+			sliderChanged |= ImGuiMCP::SliderFloat("XP multiplier", &s.xpMult, 0.1f, 5.0f, "%.1fx");
+			sliderActive |= ImGuiMCP::IsItemActive();
+			ImGuiMCP::SetNextItemWidth(260.0f);
+			sliderChanged |= ImGuiMCP::SliderFloat("Feeding XP per horse and day", &s.feedDailyCap, 0.0f, 500.0f, "%.0f");
+			sliderActive |= ImGuiMCP::IsItemActive();
+			g_sliderDirty |= sliderChanged;
+			const auto now = std::chrono::steady_clock::now();
+			if (changed || (g_sliderDirty && (!sliderActive || now - g_lastSave >= std::chrono::milliseconds(500)))) {
+				s.Save();
+				g_sliderDirty = false;
+				g_lastSave = now;
+			}
+		}
+
+		void __stdcall RenderStable()
+		{
+			Perf::Scope perf("mcm.stable");
+			auto& st = Stable::Get();
+			std::scoped_lock l(st.lock);
+			if (st.horses.empty()) {
+				ImGuiMCP::TextWrapped("No horses in your stable yet. Hold Activate at your horse -> Take into your stable, or use \"Add the horse next to me\" in Settings.");
+				return;
+			}
+			int i = 0;
+			RE::FormID makeMain = 0;
+			for (auto& h : st.horses) {
+				auto a = ActorOf(h.ref);
+				std::string title = std::format("{}  -  level {}{}###horse{}", a ? a->GetDisplayFullName() : "Horse", h.level, h.ref == st.mainHorse ? "  (main)" : "", i);
+				if (ImGuiMCP::CollapsingHeader(title.c_str())) {
+					ImGuiMCP::PushID(i);
+					if (h.level < kMaxLevel) {
+						float f = h.xp / Stable::XPNeeded(h.level);
+						std::string ov = std::format("{:.0f} / {:.0f} XP", h.xp, Stable::XPNeeded(h.level));
+						ImGuiMCP::ProgressBar(f, ImGuiMCP::ImVec2(-1.0f, 0.0f), ov.c_str());
+					} else {
+						ImGuiMCP::TextUnformatted("Fully trained");
+					}
+					if (Stable::FreePoints(h) > 0)
+						ImGuiMCP::Text("Free points: %d", Stable::FreePoints(h));
+					else if (h.level < kMaxLevel)
+						ImGuiMCP::TextWrapped("No free points to spend - the next point comes with level %d (ride or feed this horse).", h.level + 1);
+					else
+						ImGuiMCP::TextUnformatted("All points are spent.");
+					for (int k = 0; k < kAttrCount; ++k) {
+						ImGuiMCP::PushID(k);
+						bool can = Stable::FreePoints(h) > 0 && h.points[k] < Info(k).maxPoints;
+						if (can) {
+							if (ImGuiMCP::SmallButton("+")) {
+								// actor values only change on the game thread
+								RE::FormID ref = h.ref;
+								SKSE::GetTaskInterface()->AddTask([ref, k] {
+									auto& s = Stable::Get();
+									std::scoped_lock l2(s.lock);
+									if (auto hh = s.FindByRef(ref)) s.Spend(*hh, k);
+								});
+							}
+						} else {
+							ImGuiMCP::SmallButton(" ");
+						}
+						ImGuiMCP::SameLine();
+						ImGuiMCP::Text("%s  %d/%d  - %s", Info(k).name, h.points[k], Info(k).maxPoints, Info(k).text);
+						ImGuiMCP::PopID();
+					}
+					ImGuiMCP::Text("Saddlebags: %.0f carry weight", Stable::BagCapacity(h));
+					if (h.ref != st.mainHorse && ImGuiMCP::Button("Make main horse")) makeMain = h.ref;
+					ImGuiMCP::PopID();
+				}
+				++i;
+			}
+			if (makeMain) st.mainHorse = makeMain;
+		}
+	}
+
+	void Register()
+	{
+		if (!SKSEMenuFramework::IsInstalled()) {
+			logger::info("SKSE Menu Framework not installed, no menu page");
+			return;
+		}
+		SKSEMenuFramework::SetSection("Bonded Steeds");
+		SKSEMenuFramework::AddSectionItem("Stable", RenderStable);
+		SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
+	}
+}
