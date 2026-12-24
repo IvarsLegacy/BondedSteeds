@@ -317,7 +317,15 @@ namespace BS::Trample
 			if (!shook) RE::ShakeCamera(0.45f * hm, player->GetPosition(), kShakeDuration);
 			// 2. knock back: PushActorAway-like ragdoll, CH push force = base + 0.01 * speed * angle * mult
 			float force = 0.0f;
-			if (auto proc = a->GetActorRuntimeData().currentProcess; !big && proc) {
+			// 1.0.2 (crash report 24.12., mounted combat): never knock over somebody who sits on a mount, a horse that
+			// is ridden, or somebody who is already down / ragdolled / bleeding out - they only take the damage
+			bool noKnock = a->IsOnMount() || a->IsInRagdollState() || a->IsInMidair() ||
+			               a->AsActorState()->GetKnockState() != RE::KNOCK_STATE_ENUM::kNormal || a->AsActorState()->IsBleedingOut();
+			if (!noKnock) {
+				RE::NiPointer<RE::Actor> rider;
+				noKnock = a->GetMountedBy(rider) && rider;
+			}
+			if (auto proc = a->GetActorRuntimeData().currentProcess; !big && !noKnock && proc) {
 				force = (4.0f + 0.012f * mSpeed * hm) * (1.0f + 0.06f * static_cast<float>(pts)) * (unicorn ? 1.25f : 1.0f);
 				force = std::clamp(force, 3.0f, 25.0f);
 				float fx = std::sin(heading), fy = std::cos(heading);
@@ -340,7 +348,7 @@ namespace BS::Trample
 			++g_gallop.hits;
 			logger::info("trample: HIT {} [{:08X}] speed {:.0f} angle {:.0f} -> damage {:.0f} (hp {:.0f} -> {:.0f}, armor {:.0f}%), force {:.1f}{}",
 				NameOf(a), a->GetFormID(), mSpeed, angDeg, damage, hpBefore, avo->GetActorValue(RE::ActorValue::kHealth), armor, force,
-				big ? " (large: no knockback)" : "");
+				big ? " (large: no knockback)" : noKnock ? " (mounted / down: no knockback)" : "");
 			if (Stable::Get().lock.try_lock()) {
 				if (auto h = Stable::Get().Find(mount)) Stable::Get().AddXP(*h, 3.0f, true);
 				Stable::Get().lock.unlock();

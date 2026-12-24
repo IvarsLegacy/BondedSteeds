@@ -300,6 +300,56 @@ Function DismountPlayer() Global
 	Game.GetPlayer().Dismount()
 EndFunction
 
+; 1.0.2: Activate on horseback at a person (BondedSteeds.dll) - talk from the saddle the way Convenient Horses 7.0 does
+; it (CHTalkQuestScript): hold the player still, make the person stop and look at the player (its mount too, if it
+; rides), wait up to 2 s until it stands, start the conversation with Activate, let the player move during the dialogue
+; (camera), then undo everything. Before 1.0.2 the DLL started the conversation right away from the engine while
+; everybody was still moving (crash report 24.12.).
+Function SaddleTalk(Actor target, Actor targetMount) Global
+	Actor player = Game.GetPlayer()
+	If !target || target.IsDead() || !player.IsOnMount() || target.IsInCombat() || target.IsInDialogueWithPlayer() || UI.IsMenuOpen("Dialogue Menu")
+		Return
+	EndIf
+	player.SetDontMove(True)
+	; slow down to 1 % speed (0 would act as 100); CarryWeight is touched so the engine applies the new speed
+	target.SetLookAt(player, True)
+	Int targetMod = 1 - target.GetActorValue("SpeedMult") as Int
+	target.ModActorValue("SpeedMult", targetMod)
+	target.ModActorValue("CarryWeight", 1.0)
+	Int mountMod = 0
+	If targetMount
+		mountMod = 1 - targetMount.GetActorValue("SpeedMult") as Int
+		targetMount.ModActorValue("SpeedMult", mountMod)
+		targetMount.ModActorValue("CarryWeight", 1.0)
+	EndIf
+	; wait for the person to come to a halt (2 s timeout)
+	Int loop = 10
+	While loop && target.GetAnimationVariableFloat("Speed") > 20.0
+		loop -= 1
+		Utility.Wait(0.2)
+	EndWhile
+	If !target.IsDead() && !target.IsInCombat() && player.IsOnMount() && target.Activate(player)
+		player.SetDontMove(False)
+		; the dialogue menu may need a moment to open
+		loop = 5
+		While loop && !target.IsInDialogueWithPlayer()
+			loop -= 1
+			Utility.Wait(0.2)
+		EndWhile
+		While target.IsInDialogueWithPlayer()
+			Utility.Wait(0.5)
+		EndWhile
+	EndIf
+	target.ModActorValue("SpeedMult", -targetMod)
+	target.ModActorValue("CarryWeight", -1.0)
+	If targetMount
+		targetMount.ModActorValue("SpeedMult", -mountMod)
+		targetMount.ModActorValue("CarryWeight", -1.0)
+	EndIf
+	target.ClearLookAt()
+	player.SetDontMove(False)
+EndFunction
+
 ; Double-tap Activate on horseback: jump off backwards. Same sequence as Convenient Horses 7.0
 ; (CHHorseAliasBaseScript.PlayerDismount(true)): start the normal dismount, replace its animation right away with the
 ; standing jump and let the engine glide the player behind the horse with TranslateTo (450 units/s, 50 units up).

@@ -385,8 +385,32 @@ namespace BS::Saddle
 		static inline Clock::time_point lastEmptyTap{};  // last press on foot with nothing aimed at
 		static inline Clock::time_point quietUntil{};    // presses right after mounting are ignored
 
-		static void Use(RE::ObjectRefHandle handle)
+		static inline Kind targetKind = Kind::kNone;    // kind of the saddle target of this press
+		static inline Clock::time_point talkUntil{};     // 1.0.2: one saddle conversation at a time
+
+		static void Use(RE::ObjectRefHandle handle, Kind kind)
 		{
+			if (kind == Kind::kTalk) {
+				// 1.0.2 (crash report 24.12.): no engine ActivateRef on a person while everybody still moves - the
+				// conversation runs in Papyrus the Convenient Horses way (BS_Actions.SaddleTalk: hold still, wait, Activate)
+				const auto now = Clock::now();
+				if (now < talkUntil) return;
+				talkUntil = now + std::chrono::seconds(3);
+				SKSE::GetTaskInterface()->AddTask([handle] {
+					auto r = handle.get();
+					auto a = r ? r->As<RE::Actor>() : nullptr;
+					if (!a || a->IsDead()) return;
+					RE::NiPointer<RE::Actor> mount;
+					RE::Actor* m = a->GetMount(mount) && mount ? mount.get() : nullptr;
+					auto vm = BS::PapyrusVM();
+					if (!vm) return;
+					RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
+					auto args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(a), static_cast<RE::Actor*>(m));
+					vm->DispatchStaticCall("BS_Actions"sv, "SaddleTalk"sv, args, cb);
+					logger::info("saddle: talk to {} [{:08X}] (Papyrus SaddleTalk){}", a->GetDisplayFullName(), a->GetFormID(), m ? ", it rides" : "");
+				});
+				return;
+			}
 			SKSE::GetTaskInterface()->AddTask([handle] {
 				auto p = RE::PlayerCharacter::GetSingleton();
 				if (auto r = handle.get(); r && p) r->ActivateRef(p, 0, nullptr, 1, false);
@@ -418,9 +442,9 @@ namespace BS::Saddle
 		}
 
 		// the single tap on horseback: use the target, without one dismount as the game does
-		static void SingleTap(RE::ObjectRefHandle t)
+		static void SingleTap(RE::ObjectRefHandle t, Kind kind)
 		{
-			if (t) Use(t);
+			if (t) Use(t, kind);
 			else SKSE::GetTaskInterface()->AddTask([] { PapyrusCall("DismountPlayer", nullptr); });
 		}
 
@@ -439,6 +463,7 @@ namespace BS::Saddle
 				Kind kind = Kind::kNone;
 				auto t = FindTarget(player, mount, kind);
 				target = t ? t->GetHandle() : RE::ObjectRefHandle{};
+				targetKind = t ? kind : Kind::kNone;
 				if (!t && !cfg.quickDismount) { state = State::kIdle; original(self, e, data); return; }
 				state = State::kMountedPress;
 				std::uint32_t id = ++seq;
@@ -455,16 +480,17 @@ namespace BS::Saddle
 					SKSE::GetTaskInterface()->AddTask([] { PapyrusCall("DismountPlayer", nullptr); });
 				} else if (e->IsUp()) {
 					if (held) { state = State::kIdle; return; }
-					if (!cfg.quickDismount) { state = State::kIdle; SingleTap(target); return; }
+					if (!cfg.quickDismount) { state = State::kIdle; SingleTap(target, targetKind); return; }
 					state = State::kMountedWait;
 					std::uint32_t id = ++seq;
 					RE::ObjectRefHandle t = target;
-					Later(300, [id, t] {
+					Kind k = targetKind;
+					Later(300, [id, t, k] {
 						if (seq != id || state != State::kMountedWait) return;
 						state = State::kIdle;
 						auto p = RE::PlayerCharacter::GetSingleton();
 						RE::NiPointer<RE::Actor> m;
-						if (p && p->GetMount(m) && m) SingleTap(t);
+						if (p && p->GetMount(m) && m) SingleTap(t, k);
 					});
 				}
 				return;

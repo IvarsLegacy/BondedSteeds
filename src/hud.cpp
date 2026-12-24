@@ -56,7 +56,7 @@ namespace BS::Hud
 		void DoUpdate(RE::Actor* mount, bool force)
 		{
 			if (!g_ready || !g_prisma || !g_view) return;
-			if (!mount || mount->IsDead() || !Allowed()) {
+			if (!mount || mount->IsDead() || !mount->Is3DLoaded() || !Allowed()) {
 				Hide();
 				g_mount = 0;
 				return;
@@ -139,9 +139,15 @@ namespace BS::Hud
 		DoUpdate(mount, false);
 	}
 
+	// 1.0.2: menus open and close in bursts (dialogue, combat messages) - one queued refresh at a time, not one per event
+	static std::atomic_bool g_refreshQueued{ false };
+
 	void Refresh()
 	{
-		if (!g_ready) return;
-		SKSE::GetTaskInterface()->AddTask([] { DoUpdate(CurrentMount(), true); });
+		if (!g_ready || g_refreshQueued.exchange(true)) return;
+		SKSE::GetTaskInterface()->AddTask([] {
+			g_refreshQueued = false;
+			DoUpdate(CurrentMount(), true);
+		});
 	}
 }
