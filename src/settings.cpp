@@ -36,6 +36,9 @@ namespace BS
 		xpMult = std::clamp(ReadF("Levels", "XPMultiplier", xpMult), 0.1f, 10.0f);
 		feedDailyCap = std::clamp(ReadF("Levels", "FeedDailyXPCap", feedDailyCap), 0.0f, 2000.0f);
 		hudBars = GetPrivateProfileIntA("HUD", "HorseBars", hudBars, kIni) != 0;
+		hudX = std::clamp(ReadF("HUD", "PositionX", hudX), 0.0f, 100.0f);
+		hudY = std::clamp(ReadF("HUD", "PositionY", hudY), 0.0f, 100.0f);
+		hudScale = std::clamp(ReadF("HUD", "Scale", hudScale), 0.5f, 2.0f);
 	}
 
 	void Settings::Save() const
@@ -57,5 +60,8 @@ namespace BS
 		w("Levels", "XPMultiplier", std::format("{:.2f}", xpMult));
 		w("Levels", "FeedDailyXPCap", std::format("{:.0f}", feedDailyCap));
 		w("HUD", "HorseBars", hudBars ? "1" : "0");
+		w("HUD", "PositionX", std::format("{:.1f}", hudX));
+		w("HUD", "PositionY", std::format("{:.1f}", hudY));
+		w("HUD", "Scale", std::format("{:.2f}", hudScale));
 	}
 }

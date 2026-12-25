@@ -7,6 +7,8 @@
 #include "hud.h"
 #include "companion.h"
 
+#include <thread>
+
 namespace BS::Menu
 {
 	namespace
@@ -33,6 +35,38 @@ namespace BS::Menu
 			if (ImGuiMCP::Checkbox("Show health and stamina of the horse you ride (needs Prisma UI or Magelight UI)", &s.hudBars)) {
 				changed = true;
 				Hud::Refresh();
+			}
+			// 1.0.2 (player wish): place and size the horse bars - preview / move mode like Delicious in Skyrim
+			{
+				bool hudMoved = false;
+				bool preview = Hud::PreviewOn();
+				if (ImGuiMCP::Checkbox("Preview: show the horse bars now (also while this menu is open; turns off 10 s after it closes)", &preview))
+					Hud::SetPreview(preview);
+				ImGuiMCP::SetNextItemWidth(260.0f);
+				hudMoved |= ImGuiMCP::SliderFloat("Horse bars: left - right", &s.hudX, 0.0f, 100.0f, "%.0f %%");
+				sliderActive |= ImGuiMCP::IsItemActive();
+				if (ImGuiMCP::IsItemDeactivatedAfterEdit()) Hud::Refresh();  // last slider value (Preview() is throttled)
+				ImGuiMCP::SetNextItemWidth(260.0f);
+				hudMoved |= ImGuiMCP::SliderFloat("Horse bars: height above the bottom", &s.hudY, 0.0f, 95.0f, "%.0f %%");
+				sliderActive |= ImGuiMCP::IsItemActive();
+				if (ImGuiMCP::IsItemDeactivatedAfterEdit()) Hud::Refresh();  // last slider value (Preview() is throttled)
+				ImGuiMCP::SetNextItemWidth(260.0f);
+				hudMoved |= ImGuiMCP::SliderFloat("Horse bars: size", &s.hudScale, 0.5f, 2.0f, "%.2fx");
+				sliderActive |= ImGuiMCP::IsItemActive();
+				if (ImGuiMCP::IsItemDeactivatedAfterEdit()) Hud::Refresh();  // last slider value (Preview() is throttled)
+				if (ImGuiMCP::Button("Reset position and size")) {
+					s.hudX = 50.0f;
+					s.hudY = 11.5f;
+					s.hudScale = 1.0f;
+					hudMoved = true;
+					changed = true;
+					Hud::Refresh();
+				}
+				if (hudMoved) {
+					sliderChanged = true;
+					if (!Hud::PreviewOn()) Hud::SetPreview(true);  // moving them turns the preview on
+					Hud::Preview();
+				}
 			}
 			ImGuiMCP::SeparatorText("Stable");
 			ImGuiMCP::TextWrapped("Horses join your stable only when you add them: hold Activate at the horse (or use Call Horse on its back) -> Take into your stable, or + Add nearby horse.");
@@ -157,6 +191,26 @@ namespace BS::Menu
 		}
 	}
 
+	namespace
+	{
+		std::atomic<int> g_closeGen{ 0 };
+
+		// 1.0.2: like Delicious - the horse bar preview turns off 10 s after the menu closes (time to look at the spot)
+		void __stdcall OnMenuEvent(SKSEMenuFramework::Model::EventType t)
+		{
+			if (t == SKSEMenuFramework::Model::kOpenMenu) {
+				++g_closeGen;
+			} else if (t == SKSEMenuFramework::Model::kCloseMenu) {
+				const int gen = ++g_closeGen;
+				if (Hud::PreviewOn())
+					std::thread([gen] {
+						std::this_thread::sleep_for(std::chrono::seconds(10));
+						if (g_closeGen.load() == gen) Hud::SetPreview(false);
+					}).detach();
+			}
+		}
+	}
+
 	void Register()
 	{
 		if (!SKSEMenuFramework::IsInstalled()) {
@@ -166,5 +220,6 @@ namespace BS::Menu
 		SKSEMenuFramework::SetSection("Bonded Steeds");
 		SKSEMenuFramework::AddSectionItem("Stable", RenderStable);
 		SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
+		SKSEMenuFramework::AddEvent(OnMenuEvent, 0.0f);
 	}
 }

@@ -7,7 +7,7 @@
      the DLL calls set() only when a value changed (max 5 times per second). */
   html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; height: 100%; pointer-events: none; }
   body { font-family: "Futura Condensed", "Segoe UI", Arial, sans-serif; color: #e9e1cf; }
-  #hud { position: absolute; left: 50%; bottom: 11.5vh; transform: translateX(-50%); width: 19vw; min-width: 220px;
+  #hud { position: absolute; left: 50%; bottom: 11.5vh; transform: translateX(-50%); transform-origin: 50% 100%; width: 19vw; min-width: 220px;
          padding: 0.7vh 0.9vw 0.8vh; display: none;
          background: linear-gradient(180deg, rgba(20,15,10,0.62), rgba(12,9,6,0.55));
          border: 1px solid rgba(214,174,112,0.35); border-radius: 5px; box-shadow: 0 0 18px rgba(0,0,0,0.35); }
@@ -32,6 +32,13 @@
   <div class="line" id="st"><span class="tag">ST</span><div class="track"><div class="fill"></div></div><span class="num"></span></div>
 </div>
 <script>
+  // 1.0.2: position and size from the settings (x = centre in % of the width, y = bottom edge in % of the height, s = scale)
+  function layout(x, y, s) {
+    var h = document.getElementById('hud');
+    h.style.left = x + '%';
+    h.style.bottom = y + 'vh';
+    h.style.transform = 'translateX(-50%) scale(' + s + ')';
+  }
   // set({name, hp 0..1, st 0..1, hpText, stText})
   function bar(id, v, txt) {
     var e = document.getElementById(id);

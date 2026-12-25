@@ -12,6 +12,7 @@
 #include "settings.h"
 #include "ui.h"
 
+
 namespace BS::Hud
 {
 	namespace
@@ -46,9 +47,20 @@ namespace BS::Hud
 			return true;
 		}
 
+		std::atomic_bool g_preview{ false };  // 1.0.2: preview / move mode (like Delicious): bars stay visible, also in menus
+
+		bool Previewing() { return g_preview; }
+
+		void ApplyLayout()
+		{
+			if (!g_prisma || !g_view) return;
+			const auto& s = Settings::Get();
+			g_prisma->Invoke(g_view, std::format("layout({:.1f},{:.1f},{:.2f});", s.hudX, s.hudY, s.hudScale).c_str());
+		}
+
 		void Hide()
 		{
-			if (!g_shown) return;
+			if (!g_shown || Previewing()) return;
 			g_shown = false;
 			if (g_prisma && g_view) g_prisma->Hide(g_view);
 		}
@@ -115,6 +127,7 @@ namespace BS::Hud
 		{
 			if (g_prisma) g_prisma->Hide(v);
 			g_ready = true;
+			ApplyLayout();
 			logger::info("horse HUD view ready");
 		}
 	}
@@ -142,11 +155,43 @@ namespace BS::Hud
 	// 1.0.2: menus open and close in bursts (dialogue, combat messages) - one queued refresh at a time, not one per event
 	static std::atomic_bool g_refreshQueued{ false };
 
+	void Preview()
+	{
+		if (!g_ready || !g_preview) return;
+		// a dragged slider calls this every frame: at most every 100 ms; the last value is applied when the slider is let go
+		static std::chrono::steady_clock::time_point last{};
+		const auto now = std::chrono::steady_clock::now();
+		if (now - last < std::chrono::milliseconds(100)) return;
+		last = now;
+		SKSE::GetTaskInterface()->AddTask([] {
+			if (!g_prisma || !g_view || !g_preview) return;
+			ApplyLayout();
+			if (!g_shown) {
+				// not riding (or the game is paused by the settings menu): sample values so there is something to see
+				g_prisma->Invoke(g_view, R"(set({"name":"Your horse","hp":0.8,"st":0.55,"hpText":"240 / 300","stText":"110 / 200"});)");
+				g_shown = true;
+				g_mount = 0;
+				g_prisma->Show(g_view);
+			}
+		});
+	}
+
+	bool PreviewOn() { return g_preview; }
+
+	void SetPreview(bool on)
+	{
+		if (g_preview.exchange(on) == on) return;
+		logger::info("horse HUD preview {}", on ? "on" : "off");
+		if (on) Preview();
+		else Refresh();  // the normal rules decide again (hides it on foot / while paused)
+	}
+
 	void Refresh()
 	{
 		if (!g_ready || g_refreshQueued.exchange(true)) return;
 		SKSE::GetTaskInterface()->AddTask([] {
 			g_refreshQueued = false;
+			ApplyLayout();
 			DoUpdate(CurrentMount(), true);
 		});
 	}

@@ -20,6 +20,9 @@ namespace BS
 		bool  quickDismount{ true };   // double-tap Activate on horseback: jump off backwards
 		bool  quickMount{ true };      // double-tap Activate near your horse (nothing aimed at): mount it
 		bool  hudBars{ true };         // runde4: health + stamina bars of the ridden horse (Prisma UI widget)
+		float hudX{ 50.0f };           // 1.0.2 (player wish): centre of the bars, % of the screen width from the left
+		float hudY{ 11.5f };           // ... bottom edge, % of the screen height from the bottom
+		float hudScale{ 1.0f };        // ... size (0.5 - 2)
 
 		static Settings& Get();
 		void Load();
