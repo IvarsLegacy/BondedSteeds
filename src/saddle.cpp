@@ -172,6 +172,29 @@ namespace BS::Saddle
 		logger::info("quick dismount: start - CH-style jump off (Papyrus QuickDismountPlayer)");
 		PapyrusCall("QuickDismountPlayer", mount.get());
 		Later(1600, [h = mount->GetHandle(), hd = mount->GetAngleZ()] { LogLanding(h, hd); });
+		// 1.0.3 (player report: "dismounting quickly while holding a weapon leaves me stuck on the horse"): reproduced
+		// 25.12. at a gallop / with a bow - the engine sometimes does not take the rider off, and the jump animation
+		// (JumpStandingStart, CH) then leaves him in the saddle in the jump state, unable to move; Dismount() no longer
+		// works then. If he still sits on the horse 2.5 s later, the engine takes him off at once and the jump ends.
+		Later(2500, [] {
+			auto p = RE::PlayerCharacter::GetSingleton();
+			RE::NiPointer<RE::Actor> m;
+			if (!p || !p->GetMount(m) || !m) return;
+			bool jump = false;
+			p->GetGraphVariableBool("bInJumpState", jump);
+			logger::info("quick dismount: rescue - still on the horse after 2.5 s (jump state {}), taking the player off", jump);
+			p->StopInteractingQuick(false);
+			Later(300, [] {
+				auto p = RE::PlayerCharacter::GetSingleton();
+				if (!p) return;
+				p->NotifyAnimationGraph("MountedSwimStop");  // the fast-sheathe state of the jump, if it is still on
+				bool jump = false;
+				if (p->GetGraphVariableBool("bInJumpState", jump) && jump) p->NotifyAnimationGraph("JumpLandEnd");
+				RE::NiPointer<RE::Actor> m;
+				const bool riding = p && p->GetMount(m) && m;
+				logger::info("quick dismount: rescue - {}", riding ? "STILL RIDING" : "player is off the horse");
+			});
+		});
 	}
 
 #if 0  // previous own implementations (slide per frame) - replaced by the CH-style sequence above
@@ -456,6 +479,9 @@ namespace BS::Saddle
 				if (state == State::kMountedWait && cfg.quickDismount) {  // second tap: jump off
 					++seq;
 					state = State::kSwallow;
+					// 1.0.3: no further Activate presses while the jump runs (CH: GoToState("Busy")) - a third tap used to
+					// start a normal dismount in the middle of the jump
+					quietUntil = Clock::now() + std::chrono::milliseconds(1800);
 					SKSE::GetTaskInterface()->AddTask(JumpOff);
 					return;
 				}

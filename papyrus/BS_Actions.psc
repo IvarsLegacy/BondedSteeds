@@ -414,6 +414,16 @@ Bool Function QuickDismountPlayer(Actor horse) Global
 	If player.GetAnimationVariableBool("bInJumpState")
 		Debug.SendAnimationEvent(player, "JumpLandEnd")
 	EndIf
+	; 1.0.3 (player report: weapon drawn, stuck on the horse, cannot move): if the engine did not take the player off
+	; after all, undo the fast-sheathe state ("MountedSwimStart" above) - CH only undoes it when Dismount() fails at once
+	If player.IsOnMount()
+		If weaponDrawn
+			Debug.SendAnimationEvent(player, "MountedSwimStop")
+		EndIf
+		Debug.Trace("BS_Actions.QuickDismountPlayer: still mounted after the jump - fast-sheathe state undone, normal dismount")
+		Utility.Wait(0.1)
+		Return player.Dismount()
+	EndIf
 	Return True
 EndFunction
 
