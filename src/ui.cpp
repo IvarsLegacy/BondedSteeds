@@ -21,7 +21,10 @@ namespace BS::UI
 		PrismaView                  g_view = 0;
 		std::atomic_bool            g_ready{ false };
 		std::atomic_bool            g_open{ false };
-		int                         g_mode = 0;     // 0 list, 1 actions, 2 training, 3 typing a new name
+		int                         g_mode = 0;     // 0 list, 1 actions, 2 training, 3 typing a new name, 4 find my horses
+		// 1.0.4 "Find my horses" (player wish 29.12.): owned horses not in the stable, the player ticks which join
+		struct Found { RE::FormID ref; std::string name, where; bool pick; };
+		std::vector<Found>          g_found;
 		bool                        g_skillsOnly = false;  // skills menu of one horse (quick menu "Skills..."): only page 2, Back closes
 		int                         g_cursor = 0;
 		RE::FormID                  g_horse = 0;   // horse of the action / training page
@@ -50,10 +53,25 @@ namespace BS::UI
 			vm->DispatchStaticCall("BS_Actions"sv, fn, args, cb);
 		}
 
+		// where a found horse is: "near you" when loaded close by, else its location / cell / worldspace name
+		std::string Where(RE::Actor* a)
+		{
+			auto player = RE::PlayerCharacter::GetSingleton();
+			if (player && a->Is3DLoaded() && a->GetWorldspace() == player->GetWorldspace() &&
+				(a->GetWorldspace() || a->GetParentCell() == player->GetParentCell()) && a->GetPosition().GetDistance(player->GetPosition()) < 4000.0f)
+				return "near you";
+			auto named = [](const char* n) { return n && *n; };
+			if (auto loc = a->GetCurrentLocation(); loc && named(loc->GetFullName())) return loc->GetFullName();
+			if (auto cell = a->GetParentCell(); cell && named(cell->GetFullName())) return cell->GetFullName();
+			if (auto ws = a->GetWorldspace(); ws && named(ws->GetFullName())) return ws->GetFullName();
+			return "unknown place";
+		}
+
 		int RowCount()
 		{
 			auto& st = Stable::Get();
-			if (g_mode == 0) return static_cast<int>(st.horses.size()) + 2;  // + "Add nearby horse" + Call Horse menu on/off
+			if (g_mode == 0) return static_cast<int>(st.horses.size()) + 3;  // + "Add nearby horse" + "Find my horses" + Call Horse menu on/off
+			if (g_mode == 4) return g_found.empty() ? 1 : static_cast<int>(g_found.size()) + 2;  // horses + take + back
 			if (g_mode == 1) return kActionCount;
 			if (g_mode == 3) return 0;
 			return kAttrCount + 1;
@@ -90,12 +108,29 @@ namespace BS::UI
 					add(a ? a->GetDisplayFullName() : "Horse", state, h.ref == st.mainHorse ? "main" : "");
 				}
 				add("+ Add nearby horse", "a horse next to you joins the stable", "add");
+				add("Find my horses", "horses you own that are not here", "add",
+					"Searches your game for horses you bought or tamed that are not in your stable yet. You choose which ones join.");
 				if (Settings::Get().callMenu)
 					add("Always call main horse", "skip this menu", "",
 						"Call Horse then skips this menu and calls your main horse. Turn it on again: SKSE Menu Framework > Bonded Steeds > Settings. Skill points: hold Activate at your horse - Skills...");
 				else
 					add("Show menu on Call Horse", "now: main horse", "on",
 						"Now Call Horse always calls your main horse. Choose this to show the stable menu on Call Horse again.");
+			} else if (g_mode == 4) {
+				title = "Find my horses";
+				int picked = static_cast<int>(std::count_if(g_found.begin(), g_found.end(), [](const Found& f) { return f.pick; }));
+				if (g_found.empty()) {
+					subtitle = "No horses of yours outside the stable were found.";
+					note = "Only horses the game has loaded can be found. If a horse is missing, travel to where you left it and search again - or hold Activate at it.";
+					add("Back", "", "");
+				} else {
+					subtitle = std::format("{} horse(s) found - choose one to tick or untick it.", g_found.size());
+					for (auto& f : g_found)
+						add(std::format("{}  {}", f.pick ? "[x]" : "[  ]", f.name), f.where, f.pick ? "on" : "");
+					add(std::format("Take {} horse(s) into the stable", picked), picked ? "they join with level 1" : "nothing ticked", picked ? "add" : "add off",
+						"Horses that are far away stay where they are. Call them with Call Horse or go to them.");
+					add("Back", "", "");
+				}
 			} else {
 				Horse* h = st.FindByRef(g_horse);
 				auto a = h ? ActorOf(h->ref) : nullptr;
@@ -160,6 +195,7 @@ namespace BS::UI
 			g_confirmRelease = false;
 			if (g_skillsOnly) { Close(); return; }  // the skills menu has no other pages
 			if (g_mode == 2) { g_mode = 1; g_cursor = kTrain; }
+			else if (g_mode == 4) { g_mode = 0; g_cursor = static_cast<int>(Stable::Get().horses.size()) + 1; g_found.clear(); }
 			else if (g_mode == 1) { g_mode = 0; g_cursor = 0; }
 			else { Close(); return; }
 			Render();
@@ -179,7 +215,15 @@ namespace BS::UI
 					} else {
 						RE::DebugNotification("There is no horse next to you that is not in your stable yet.");
 					}
-				} else if (g_cursor == static_cast<int>(st.horses.size()) + 1) {  // Call Horse menu on/off (toggle)
+				} else if (g_cursor == static_cast<int>(st.horses.size()) + 1) {  // Find my horses
+					g_found.clear();
+					for (auto a : st.OwnedNotInStable())
+						g_found.push_back({ a->GetFormID(), a->GetDisplayFullName(), Where(a), true });
+					std::sort(g_found.begin(), g_found.end(), [](const Found& x, const Found& y) { return x.name < y.name; });
+					logger::info("stable menu: find my horses - {} owned horse(s) outside the stable", g_found.size());
+					for (auto& f : g_found) logger::info("  found {} {:08X} ({})", f.name, f.ref, f.where);
+					g_mode = 4; g_cursor = 0;
+				} else if (g_cursor == static_cast<int>(st.horses.size()) + 2) {  // Call Horse menu on/off (toggle)
 					auto& s = Settings::Get();
 					s.callMenu = !s.callMenu;
 					s.Save();
@@ -195,6 +239,32 @@ namespace BS::UI
 					if (g_cursor < 0 || g_cursor >= static_cast<int>(st.horses.size())) return;
 					g_horse = st.horses[g_cursor].ref;
 					g_mode = 1; g_cursor = 0;
+				}
+			} else if (g_mode == 4) {
+				const int n = static_cast<int>(g_found.size());
+				if (g_cursor < n) {
+					g_found[g_cursor].pick = !g_found[g_cursor].pick;
+				} else if (g_cursor == n && n > 0) {  // take the ticked horses
+					int added = 0;
+					std::string first;
+					{
+						std::scoped_lock l(st.lock);
+						for (auto& f : g_found) {
+							auto a = f.pick ? ActorOf(f.ref) : nullptr;
+							if (!a || a->IsDead() || st.Find(a) || !st.Add(a, false)) continue;
+							if (auto h = st.Find(a)) st.Apply(*h);
+							if (!added) first = f.name;
+							++added;
+							logger::info("stable menu: find my horses - {} {:08X} joins the stable", f.name, f.ref);
+						}
+					}
+					if (added == 1) RE::DebugNotification(std::format("{} joins your stable.", first).c_str());
+					else if (added > 1) RE::DebugNotification(std::format("{} horses join your stable.", added).c_str());
+					else { RE::DebugNotification("No horse ticked."); Render(); return; }
+					g_found.clear();
+					g_mode = 0; g_cursor = 0;
+				} else {
+					Back(); return;
 				}
 			} else if (g_mode == 1) {
 				auto horse = ActorOf(g_horse);

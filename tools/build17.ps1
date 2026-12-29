@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $proj = (Resolve-Path "$PSScriptRoot\..").Path
 $lib = if ($env:COMMONLIB17_PATH) { $env:COMMONLIB17_PATH } else { 'C:/SkyrimMods/lib/commonlibsse-ng-alandtse' }
 if (-not (Test-Path "$lib\xmake.lua")) { throw "CommonLibSSE-NG for 1.7 not found: $lib" }
-$work = "$proj\build17"
+$work = if ($env:BS_BUILD17_DIR) { $env:BS_BUILD17_DIR } else { "$proj\build17" }   # e.g. a build drive outside the source tree
 New-Item -ItemType Directory -Force $work | Out-Null
 Copy-Item "$proj\tools\build17\xmake.lua" "$work\xmake.lua" -Force
 $env:PATH = "C:\SkyrimMods\tools\xmake;$env:PATH"

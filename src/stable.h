@@ -59,6 +59,9 @@ namespace BS
 		bool   Remove(RE::Actor* a);
 		int    PruneUnavailable();  // drops untouched (level 1, no XP/points/bag) auto-imported horses still held back by their home mod
 		RE::Actor* NearestForeignHorse(float radius);  // closest living rideable animal near the player that is not in the stable
+		// 1.0.4 "Find my horses": every living horse the player owns (player / player faction owner, or the last ridden
+		// horse) that is not in the stable yet - only horses the game has in memory. Lock held. Nothing joins on its own.
+		std::vector<RE::Actor*> OwnedNotInStable();
 
 		static float XPNeeded(std::int32_t level);
 		static std::int32_t TotalPoints(std::int32_t level);

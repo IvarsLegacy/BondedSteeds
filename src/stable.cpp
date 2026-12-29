@@ -118,6 +118,27 @@ namespace BS
 		return best;
 	}
 
+	std::vector<RE::Actor*> Stable::OwnedNotInStable()
+	{
+		Perf::Scope perf("stable.findOwned");  // walks all forms: only when the player presses "Find my horses"
+		std::vector<RE::Actor*> found;
+		auto player = RE::PlayerCharacter::GetSingleton();
+		if (!player) return found;
+		auto last = player->GetInfoRuntimeData().lastRiddenMount.get();
+		const auto& [map, lk] = RE::TESForm::GetAllForms();
+		RE::BSReadLockGuard g(lk);
+		for (auto& [id, form] : *map) {
+			if (!form || form->GetFormType() != RE::FormType::ActorCharacter) continue;
+			auto a = static_cast<RE::Actor*>(form);
+			if (a == player || a->IsDeleted() || a->IsDead() || !a->GetActorBase() || !IsRideable(a) || Find(a)) continue;
+			// runde4: a player-home horse that is not bought yet is owned by the player faction but switched off by its mod
+			if (a->IsDisabled() || HeldByOwnerMod(a)) continue;
+			if (!(IsOwnedByPlayer(a) || a == last.get()) || BelongsToOther(a)) continue;
+			found.push_back(a);
+		}
+		return found;
+	}
+
 	bool Stable::Add(RE::Actor* a, bool notify)
 	{
 		if (!a || Find(a)) return false;
