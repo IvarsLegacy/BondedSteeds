@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "id": "lenceviox-bondedsteeds",
+  "title": "Bonded Steeds",
+  "version": "1.0.0",
+  "documented_mod_version": "1.0.4",
+  "requires_plugin": "BondedSteeds.esp",
+  "articles": [
+    {
+      "id": "overview",
+      "is_overview": true,
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "title": "Your horse, your stable",
+      "text": "Bonded Steeds turns your horse from something that waits outside the city gate into a real companion. Every horse you take in gets its own place in your stable: it levels up, earns skill points, carries its own saddlebags and comes running when you whistle.\n\nThe key idea: nothing happens on its own. No horse joins your stable by itself, and horses that belong to your followers or other people are never touched. You decide which horses are yours.\n\nHere is the short version to get going:\n- Walk up to your horse, look at it and hold Activate for about half a second. Choose Take into your stable.\n- Use the lesser power Call Horse (Magic menu, Powers) to call it. Put it on a hotkey - you will use it a lot.\n- Ride, gallop into enemies and feed your horse to level it up. Spend the skill points in the stable menu.\n\nAlready have horses from earlier in your game? Use Call Horse and choose Find my horses - it lists every horse you own that is not in your stable yet.\n\nThe topics below explain everything in more detail.",
+      "tags": [
+        "horse",
+        "stable",
+        "mount",
+        "steed"
+      ]
+    },
+    {
+      "id": "taking-a-horse",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Getting started",
+      "title": "Taking a horse into your stable",
+      "text": "Any horse you ride can join: bought horses, horses from other mods, horses you found or tamed. There are three ways to take one in:\n\n- Hold Activate at it. Walk up on foot, look at the horse and hold Activate (E on keyboard, A on controller) for half a second. Choose Take into your stable.\n- From the stable menu. Stand next to the horse, use Call Horse and pick + Add nearby horse.\n- While riding it. If you sit on a horse that is not in your stable yet, Call Horse offers to take it in.\n\nHorses of your followers and of other NPCs can not be added - not the follower's horse, not a horse ridden by someone else. That keeps your followers' gear safe.\n\nThere is no limit. Take in as many horses as you like; each keeps its own level, skill points, saddlebags and name.",
+      "tags": [
+        "add",
+        "take",
+        "join"
+      ]
+    },
+    {
+      "id": "find-my-horses",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Getting started",
+      "title": "Find my horses",
+      "text": "Playing an older save and can't remember where you left all your horses? Use Call Horse and choose Find my horses in the stable menu.\n\nIt searches your game for every horse you bought or tamed that is not in your stable yet and lists them with where they are - \"near you\", or the name of the place. Every horse starts ticked. Choose a horse to untick it (or tick it again), then choose Take ... into the stable at the bottom. Nothing joins until you confirm.\n\nHorses that are far away stay where they are - once they are in your stable, just call them.\n\nOne limit: the game only knows horses it has loaded at some point. If a horse you remember is missing from the list, travel near where you left it and search again, or simply hold Activate at it.",
+      "tags": [
+        "old save",
+        "existing",
+        "search",
+        "owned"
+      ]
+    },
+    {
+      "id": "main-horse",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Getting started",
+      "title": "Your main horse",
+      "text": "The first horse you take in becomes your main horse automatically. The main horse is the one that comes when you call without choosing - for example when the stable menu is switched off.\n\nTo change it, open the stable menu (Call Horse), choose a horse and pick Make main horse. If your main horse ever dies, another horse from your stable takes its place.",
+      "tags": [
+        "main",
+        "favorite"
+      ]
+    },
+    {
+      "id": "call-horse",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Calling and orders",
+      "title": "Calling your horse",
+      "text": "Call Horse is a free lesser power that you receive the next time you load a save. It only works outside. Use it and you whistle - your horse comes to you, even if you left it far behind.\n\nWhat happens depends on where you are and how you set it up:\n- Normally, Call Horse opens your stable menu. Pick which horse should come, give it orders, rename it or spend skill points.\n- If you chose Always call main horse at the bottom of the stable menu, Call Horse skips the menu and your main horse comes straight away. You can switch the menu back on in the settings page.\n- While riding one of your horses, Call Horse opens the small horse menu instead: saddlebags, feed, status, make main horse, skills.",
+      "tags": [
+        "whistle",
+        "summon",
+        "power"
+      ]
+    },
+    {
+      "id": "follow-wait",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Calling and orders",
+      "title": "Follow me and Wait here",
+      "text": "A horse you call follows you at a little distance, like a loyal companion. When you want it to stay somewhere - outside a dungeon, for example - tell it Wait here. Tell it Follow me and it comes along again.\n\nYou can give these orders in two places: in the stable menu (choose the horse), or by holding Activate at the horse on foot.\n\nWhen you fast travel, a horse that is following you comes along.",
+      "tags": [
+        "follow",
+        "wait",
+        "stay",
+        "fast travel"
+      ]
+    },
+    {
+      "id": "controls",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Controls",
+      "title": "Controls",
+      "text": "Almost everything uses your Activate key - E on the keyboard, A on the controller. If you remapped Activate, your key works.\n\nOn foot, looking at your horse:\n- Tap: mount.\n- Hold (half a second): the small horse menu - Follow me, Wait here, Saddlebags, Feed, Skills..., Cancel.\n\nOn foot, looking at a horse that is not yours:\n- Hold: Take into your stable.\n\nOn foot, looking at nothing:\n- Double-tap: mount your horse if it stands close by (quick mount).\n\nOn horseback:\n- Tap: use what is in front of you - pick plants, take items, open containers, talk to people. With nothing in front of you, a tap dismounts as usual.\n- Double-tap: jump off backwards (quick dismount).\n- Hold (half a second): normal dismount.\n- Sprint into enemies to trample them.",
+      "tags": [
+        "keys",
+        "activate",
+        "mount",
+        "dismount",
+        "controller"
+      ]
+    },
+    {
+      "id": "menus",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Controls",
+      "title": "Using the menus",
+      "text": "The stable menu and the skill page work with keyboard, mouse and controller:\n- Choose: W / S, the arrow keys, the mouse wheel or the D-pad. Holding up or down scrolls.\n- Confirm: E, Enter, a mouse click or A.\n- Back: Esc, Tab, right click or B.\n\nThe stable menu looks best with Prisma UI or Magelight UI installed. Without either of them you get simple message boxes instead.",
+      "tags": [
+        "menu",
+        "stable menu"
+      ]
+    },
+    {
+      "id": "levels-skills",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Growing your horse",
+      "title": "Levels and skill points",
+      "text": "Your horses grow with you, up to level 50. They earn experience from riding (more at a gallop), from running enemies down and from being fed.\n\nEvery level gives one skill point, and every fifth level gives a bonus point. Spend them in the stable menu (choose the horse, then Training), or with Skills... in the small horse menu. Points go into:\n- Speed: a little faster with every point.\n- Stamina: more stamina for galloping.\n- Stamina Regen: stamina comes back faster.\n- Health: tougher in a fight.\n- Saddlebags: more room in the bags.\n- Trample: more damage and force when you run enemies down.\n- Courage: less likely to flee from danger - four points and it is fearless.\n- Sure-Footed: less fall damage for horse and rider.\n\nTip: a horse that keeps running away from dragons and bandits wants a few points in Courage.",
+      "tags": [
+        "level",
+        "xp",
+        "training",
+        "skills",
+        "points"
+      ]
+    },
+    {
+      "id": "feeding",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Growing your horse",
+      "title": "Feeding your horse",
+      "text": "Feeding gives your horse a little experience (limited per day). The best food is Horse Feed, which you can cook at any cooking pot. Apples, carrots, cabbage and wheat work too, just not as well.\n\nTo feed, have the food in your inventory and choose Feed - in the small horse menu (hold Activate at your horse) or in the stable menu.",
+      "tags": [
+        "food",
+        "horse feed",
+        "apple",
+        "carrot"
+      ]
+    },
+    {
+      "id": "saddlebags",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "On the road",
+      "title": "Saddlebags",
+      "text": "Every horse carries its own saddlebags, with room for 60 weight to start and more with every point in Saddlebags. Open them from the saddle with Call Horse, or on foot by holding Activate at the horse.\n\nEach horse has its own bags, so remember which horse carries your loot. If you ever release a horse, its saddlebag items go back to your inventory.",
+      "tags": [
+        "bags",
+        "inventory",
+        "carry weight",
+        "storage"
+      ]
+    },
+    {
+      "id": "trample",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "On the road",
+      "title": "Trample",
+      "text": "Gallop into enemies and they get knocked over and take damage. Every point in Trample makes it hit harder.\n\nBy default only hostile people and creatures are hit, so you will not run over guards or your followers by accident.",
+      "tags": [
+        "combat",
+        "charge",
+        "gallop"
+      ]
+    },
+    {
+      "id": "saddle",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "On the road",
+      "title": "From the saddle",
+      "text": "You don't have to climb down for every little thing:\n- Harvest and loot: look at a plant, an item or a container and tap Activate.\n- Talk: look at a person and tap Activate.\n- Horse bars: your horse's health and stamina appear on screen while you ride. You can move them and change their size in the settings.",
+      "tags": [
+        "loot",
+        "harvest",
+        "talk",
+        "hud"
+      ]
+    },
+    {
+      "id": "protection",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "On the road",
+      "title": "Keeping your horse alive",
+      "text": "With protection on (it is on by default), horses in your stable are knocked out instead of killed and get back up after a while. If a horse dies anyway, another horse from your stable becomes the main horse.\n\nTip: tell your horse to Wait here outside caves and dungeons, and give it points in Health and Courage if you like to ride into fights.",
+      "tags": [
+        "death",
+        "essential",
+        "protect"
+      ]
+    },
+    {
+      "id": "rename-release",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Managing your stable",
+      "title": "Renaming and letting a horse go",
+      "text": "Rename: open the stable menu, choose the horse and pick Rename.\n\nRelease: open the stable menu, choose the horse and pick Release from stable, then choose it a second time to confirm. Whatever is in its saddlebags goes to your inventory, and its level and skill points are lost. The horse stays in the world as a normal horse. You can take it in again later, but it starts over at level 1.",
+      "tags": [
+        "rename",
+        "name",
+        "release",
+        "remove"
+      ]
+    },
+    {
+      "id": "settings",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Managing your stable",
+      "title": "Settings",
+      "text": "With SKSE Menu Framework installed you find the page Bonded Steeds in its menu. Every feature can be switched on or off there: the stable menu on Call Horse, quick mount, quick dismount, the hold menu, looting and talking from the saddle, trample, protection, fast travel with your horse, the horse bars (with position and size), notifications, how fast horses gain experience and the saddlebag weight limit.\n\nThe second tab, Stable, shows all your horses, lets you spend skill points and adds the horse next to you.",
+      "tags": [
+        "options",
+        "mcm",
+        "configure"
+      ]
+    },
+    {
+      "id": "good-to-know",
+      "category": "Gameplay",
+      "subject": "Bonded Steeds",
+      "group": "Managing your stable",
+      "title": "Good to know",
+      "text": "- Bonded Steeds already does what Convenient Horses does - use one or the other, not both.\n- Your followers keep their own horses. Bonded Steeds never changes them and works fine next to follower frameworks.\n- Starting fresh in an existing save? Your stable starts empty. Use Find my horses to take in the horses you already own.\n- Call Horse only works outside.\n- You need Prisma UI, Magelight UI or SKSE Menu Framework to spend skill points.",
+      "tags": [
+        "tips",
+        "faq",
+        "convenient horses",
+        "followers"
+      ]
+    }
+  ]
+}
